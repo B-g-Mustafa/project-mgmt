@@ -1,0 +1,130 @@
+{
+  "$schema": "./project.schema.json",
+  "schemaVersion": 1,
+  "project": {
+    "name": "Website Redesign",
+    "shortDescription": "Refresh the marketing site before the Q1 launch.",
+    "longDescription": "Our marketing site has not been touched in three years. Bounce rate on mobile is high and the pricing page confuses prospects.\n\n**Goals**\n\n- Cut mobile bounce rate\n- Make pricing self-explanatory\n- Move the blog onto a CMS the team can edit\n\n**Out of scope:** app redesign, rebranding.",
+    "status": "active",
+    "color": "#2F5BEA",
+    "dueDate": "2027-03-31",
+    "createdAt": "2026-11-02T09:00:00Z",
+    "tasks": [
+      {
+        "title": "Research & discovery",
+        "shortDescription": "Understand what is broken today.",
+        "priority": "medium",
+        "tags": ["research"],
+        "subtasks": [
+          {
+            "title": "Audit current site",
+            "subtasks": [
+              { "title": "Analytics review", "shortDescription": "Top exits, mobile funnel, search terms.", "done": true, "completedAt": "2026-11-05T15:20:00Z" },
+              { "title": "Content inventory", "done": true, "completedAt": "2026-11-09T11:00:00Z" },
+              { "title": "Accessibility scan", "done": true, "completedAt": "2026-11-10T16:40:00Z" }
+            ]
+          },
+          {
+            "title": "Interview 5 customers",
+            "subtasks": [
+              { "title": "Write interview script", "done": true, "completedAt": "2026-11-12T10:15:00Z" },
+              { "title": "Run interviews", "done": true, "completedAt": "2026-11-24T17:00:00Z" },
+              {
+                "title": "Synthesize notes",
+                "shortDescription": "Turn raw notes into 5 themes.",
+                "description": "Cluster quotes by theme. Look for repeated friction in the pricing page and the sign-up flow.\n\nDeliverable: a one-page summary the design team can pin.",
+                "dueDate": "2026-12-15",
+                "priority": "high",
+                "done": false
+              }
+            ]
+          },
+          { "title": "Competitor teardown", "done": true, "completedAt": "2026-11-18T14:30:00Z" }
+        ]
+      },
+      {
+        "title": "Design",
+        "shortDescription": "From sitemap to approved visuals.",
+        "priority": "high",
+        "dueDate": "2027-01-31",
+        "tags": ["design"],
+        "subtasks": [
+          {
+            "title": "Information architecture",
+            "subtasks": [
+              { "title": "Sitemap", "done": true, "completedAt": "2026-11-20T13:00:00Z" },
+              { "title": "Navigation model", "done": true, "completedAt": "2026-11-27T12:10:00Z" }
+            ]
+          },
+          {
+            "title": "Visual design",
+            "subtasks": [
+              { "title": "Design tokens", "shortDescription": "Colour, type, spacing, radius.", "done": true, "completedAt": "2026-12-03T09:45:00Z" },
+              {
+                "title": "Homepage",
+                "subtasks": [
+                  { "title": "Hero section", "done": true, "completedAt": "2026-12-10T16:00:00Z" },
+                  { "title": "Feature grid", "done": false },
+                  { "title": "Pricing teaser", "done": false },
+                  { "title": "Testimonials", "done": false }
+                ]
+              },
+              { "title": "Pricing page", "priority": "high", "done": false }
+            ]
+          },
+          {
+            "title": "Design review with stakeholders",
+            "shortDescription": "One hour, all comments in writing.",
+            "dueDate": "2026-12-23",
+            "priority": "medium",
+            "done": false
+          }
+        ]
+      },
+      {
+        "title": "Build",
+        "shortDescription": "Implementation and content migration.",
+        "dueDate": "2027-02-28",
+        "tags": ["engineering"],
+        "subtasks": [
+          { "title": "Set up repo & CI", "done": true, "completedAt": "2026-11-16T10:00:00Z" },
+          {
+            "title": "Frontend",
+            "subtasks": [
+              { "title": "Layout shell", "done": true, "completedAt": "2026-12-08T15:30:00Z" },
+              {
+                "title": "Homepage",
+                "subtasks": [
+                  { "title": "Hero component", "done": false },
+                  { "title": "Feature grid component", "done": false }
+                ]
+              },
+              { "title": "Pricing page", "done": false },
+              { "title": "Blog", "done": false }
+            ]
+          },
+          {
+            "title": "CMS integration",
+            "subtasks": [
+              { "title": "Choose CMS", "done": true, "completedAt": "2026-12-14T11:20:00Z" },
+              { "title": "Model content types", "done": false },
+              { "title": "Migrate 40 posts", "description": "Script it. Keep URLs identical or add redirects.", "done": false }
+            ]
+          },
+          { "title": "Performance budget", "shortDescription": "LCP under 2.5 s on mid-range Android.", "done": false }
+        ]
+      },
+      {
+        "title": "Launch",
+        "dueDate": "2027-03-31",
+        "priority": "high",
+        "subtasks": [
+          { "title": "QA & cross-browser testing", "done": false },
+          { "title": "SEO redirects map", "done": false },
+          { "title": "Announce to newsletter", "done": false },
+          { "title": "Post-launch retrospective", "done": false }
+        ]
+      }
+    ]
+  }
+}

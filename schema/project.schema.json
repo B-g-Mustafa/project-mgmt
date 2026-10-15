@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/tally/project.schema.json",
+  "title": "Tally project file",
+  "description": "A Tally project file. Contains one project (`project`) or several (`projects`). Tasks nest to any depth through `subtasks`. Progress is never stored: it is derived from the done state of leaf tasks.",
+  "type": "object",
+  "required": ["schemaVersion"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": {
+      "description": "Version of this file format. Always 1 for now.",
+      "const": 1
+    },
+    "project": { "$ref": "#/$defs/project" },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/project" }
+    }
+  },
+  "oneOf": [
+    { "required": ["project"] },
+    { "required": ["projects"] }
+  ],
+  "$defs": {
+    "isoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Calendar date, YYYY-MM-DD."
+    },
+    "isoDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 date-time, e.g. 2026-12-18T09:30:00Z."
+    },
+    "project": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Optional stable id. Kept on export so files round-trip."
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "One line, shown on project cards."
+        },
+        "longDescription": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Markdown."
+        },
+        "status": {
+          "enum": ["active", "paused", "archived"],
+          "default": "active"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Accent colour for the project, hex."
+        },
+        "dueDate": { "$ref": "#/$defs/isoDate" },
+        "createdAt": { "$ref": "#/$defs/isoDateTime" },
+        "tasks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/task" }
+        },
+        "subprojects": {
+          "type": "array",
+          "description": "Nested projects. Recursive. A project's progress includes everything in its subprojects.",
+          "items": { "$ref": "#/$defs/project" }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": ["title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Optional. Must be unique within the file."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The line you tick."
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "One line shown under the title in lists."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Medium-long details. Markdown."
+        },
+        "done": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only meaningful on leaf tasks (no subtasks). On a task that has subtasks it is ignored, with a warning, because it is derived."
+        },
+        "dueDate": { "$ref": "#/$defs/isoDate" },
+        "priority": {
+          "enum": ["none", "low", "medium", "high"],
+          "default": "none"
+        },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+        },
+        "createdAt": { "$ref": "#/$defs/isoDateTime" },
+        "completedAt": {
+          "$ref": "#/$defs/isoDateTime",
+          "description": "When a leaf task was ticked. Powers the burn-up chart for migrated projects."
+        },
+        "subtasks": {
+          "type": "array",
+          "description": "Child tasks. Recursive, no depth limit in the format (importer warns past depth 32).",
+          "items": { "$ref": "#/$defs/task" }
+        }
+      }
+    }
+  }
+}
