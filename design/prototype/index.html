@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally · interactive design prototype</title>
+<meta name="claude:search" content="Interactive design prototype of a small project tracker called Tally. A project is a tree of tasks with unlimited nested subtasks, and ticking a task updates progress on every parent, a project ring and a dashboard with a burn-up chart. Edit the outline from the keyboard, import and export project JSON, open a command palette, and switch light or dark and web or Mac window frames. Feels like Things, Linear and Workflowy.">
+
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="light" data-frame="web">
+
+<header class="dc" aria-label="Prototype controls (not part of the app)">
+  <b>Tally · design prototype</b>
+  <div class="grp"><label for="screen">Jump to</label>
+    <select id="screen" class="dcsel">
+      <option value="home">Home: all projects</option>
+      <option value="outline" selected>Project: outline + inspector</option>
+      <option value="dashboard">Project: dashboard</option>
+      <option value="dashboard-parent">Parent project: rolled-up dashboard</option>
+      <option value="new">New project dialog</option>
+      <option value="import">Import JSON dialog</option>
+      <option value="palette">Command palette</option>
+      <option value="shortcuts">Keyboard shortcuts</option>
+      <option value="empty-home">Empty state: no projects</option>
+      <option value="empty-project">Empty state: new project</option>
+    </select>
+  </div>
+  <div class="grp">Theme <div class="seg" id="seg-theme"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div></div>
+  <div class="grp">Frame <div class="seg" id="seg-frame"><button data-v="web" aria-pressed="true">Web app</button><button data-v="mac" aria-pressed="false">Mac app</button></div></div>
+  <button class="btn" id="reset">Reset demo data</button>
+  <span class="hint">Demo date is fixed at 19 Dec 2026. Try ticking tasks, Enter / Tab in the outline, ⌘K, or dropping a .json file.</span>
+</header>
+
+<main class="stage">
+  <div class="window" id="win">
+    <div class="browserbar" aria-hidden="true">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="url"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg>tally.app</span>
+    </div>
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <button class="btn ghost sq" id="sbtoggle" aria-controls="sidebar" aria-expanded="true" aria-label="Hide sidebar"></button>
+    <div class="app">
+      <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+      <div class="main">
+        <div class="toolbar" id="toolbar"></div>
+        <div class="content">
+          <div class="pane" id="pane"></div>
+          <aside class="inspector" id="inspector" aria-label="Task details"></aside>
+        </div>
+      </div>
+    </div>
+    <div id="overlays"></div>
+  </div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
