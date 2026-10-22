@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Pack for trip",
+    "tasks": [
+      {
+        "title": "Passport"
+      },
+      {
+        "title": "Clothes",
+        "subtasks": [
+          {
+            "title": "Socks"
+          }
+        ]
+      }
+    ]
+  }
+}

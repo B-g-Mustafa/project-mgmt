@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "x",
+    "tasks": [
+      {
+        "title": "a",
+        "subtasks": "nope"
+      }
+    ]
+  }
+}

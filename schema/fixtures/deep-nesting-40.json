@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Deep",
+    "tasks": [
+      {
+        "title": "level 1",
+        "subtasks": [
+          {
+            "title": "level 2",
+            "subtasks": [
+              {
+                "title": "level 3",
+                "subtasks": [
+                  {
+                    "title": "level 4",
+                    "subtasks": [
+                      {
+                        "title": "level 5",
+                        "subtasks": [
+                          {
+                            "title": "level 6",
+                            "subtasks": [
+                              {
+                                "title": "level 7",
+                                "subtasks": [
+                                  {
+                                    "title": "level 8",
+                                    "subtasks": [
+                                      {
+                                        "title": "level 9",
+                                        "subtasks": [
+                                          {
+                                            "title": "level 10",
+                                            "subtasks": [
+                                              {
+                                                "title": "level 11",
+                                                "subtasks": [
+                                                  {
+                                                    "title": "level 12",
+                                                    "subtasks": [
+                                                      {
+                                                        "title": "level 13",
+                                                        "subtasks": [
+                                                          {
+                                                            "title": "level 14",
+                                                            "subtasks": [
+                                                              {
+                                                                "title": "level 15",
+                                                                "subtasks": [
+                                                                  {
+                                                                    "title": "level 16",
+                                                                    "subtasks": [
+                                                                      {
+                                                                        "title": "level 17",
+                                                                        "subtasks": [
+                                                                          {
+                                                                            "title": "level 18",
+                                                                            "subtasks": [
+                                                                              {
+                                                                                "title": "level 19",
+                                                                                "subtasks": [
+                                                                                  {
+                                                                                    "title": "level 20",
+                                                                                    "subtasks": [
+                                                                                      {
+                                                                                        "title": "level 21",
+                                                                                        "subtasks": [
+                                                                                          {
+                                                                                            "title": "level 22",
+                                                                                            "subtasks": [
+                                                                                              {
+                                                                                                "title": "level 23",
+                                                                                                "subtasks": [
+                                                                                                  {
+                                                                                                    "title": "level 24",
+                                                                                                    "subtasks": [
+                                                                                                      {
+                                                                                                        "title": "level 25",
+                                                                                                        "subtasks": [
+                                                                                                          {
+                                                                                                            "title": "level 26",
+                                                                                                            "subtasks": [
+                                                                                                              {
+                                                                                                                "title": "level 27",
+                                                                                                                "subtasks": [
+                                                                                                                  {
+                                                                                                                    "title": "level 28",
+                                                                                                                    "subtasks": [
+                                                                                                                      {
+                                                                                                                        "title": "level 29",
+                                                                                                                        "subtasks": [
+                                                                                                                          {
+                                                                                                                            "title": "level 30",
+                                                                                                                            "subtasks": [
+                                                                                                                              {
+                                                                                                                                "title": "level 31",
+                                                                                                                                "subtasks": [
+                                                                                                                                  {
+                                                                                                                                    "title": "level 32",
+                                                                                                                                    "subtasks": [
+                                                                                                                                      {
+                                                                                                                                        "title": "level 33",
+                                                                                                                                        "subtasks": [
+                                                                                                                                          {
+                                                                                                                                            "title": "level 34",
+                                                                                                                                            "subtasks": [
+                                                                                                                                              {
+                                                                                                                                                "title": "level 35",
+                                                                                                                                                "subtasks": [
+                                                                                                                                                  {
+                                                                                                                                                    "title": "level 36",
+                                                                                                                                                    "subtasks": [
+                                                                                                                                                      {
+                                                                                                                                                        "title": "level 37",
+                                                                                                                                                        "subtasks": [
+                                                                                                                                                          {
+                                                                                                                                                            "title": "level 38",
+                                                                                                                                                            "subtasks": [
+                                                                                                                                                              {
+                                                                                                                                                                "title": "level 39",
+                                                                                                                                                                "subtasks": [
+                                                                                                                                                                  {
+                                                                                                                                                                    "title": "leaf"
+                                                                                                                                                                  }
+                                                                                                                                                                ]
+                                                                                                                                                              }
+                                                                                                                                                            ]
+                                                                                                                                                          }
+                                                                                                                                                        ]
+                                                                                                                                                      }
+                                                                                                                                                    ]
+                                                                                                                                                  }
+                                                                                                                                                ]
+                                                                                                                                              }
+                                                                                                                                            ]
+                                                                                                                                          }
+                                                                                                                                        ]
+                                                                                                                                      }
+                                                                                                                                    ]
+                                                                                                                                  }
+                                                                                                                                ]
+                                                                                                                              }
+                                                                                                                            ]
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

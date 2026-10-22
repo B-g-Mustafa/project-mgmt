@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "P",
+    "colour": "red",
+    "tasks": [
+      {
+        "title": "T",
+        "estimate": 3
+      }
+    ]
+  }
+}

@@ -1,0 +1,188 @@
+[
+  {
+    "file": "minimal.json",
+    "valid": true,
+    "schema": true,
+    "stats": {
+      "projects": 1,
+      "tasks": 3,
+      "leaves": 2,
+      "taskDepth": 2,
+      "projectDepth": 1
+    }
+  },
+  {
+    "file": "nested-projects.json",
+    "valid": true,
+    "schema": true,
+    "stats": {
+      "projects": 4,
+      "tasks": 7,
+      "leaves": 6,
+      "taskDepth": 2,
+      "projectDepth": 3
+    }
+  },
+  {
+    "file": "parent-done-ignored.json",
+    "valid": true,
+    "schema": true,
+    "warnings": [
+      "/project/tasks/0/done"
+    ]
+  },
+  {
+    "file": "done-without-completed-at.json",
+    "valid": true,
+    "schema": true
+  },
+  {
+    "file": "completed-at-on-open-leaf.json",
+    "valid": true,
+    "schema": true,
+    "warnings": [
+      "/project/tasks/0/completedAt"
+    ]
+  },
+  {
+    "file": "unknown-property.json",
+    "valid": true,
+    "schema": false,
+    "warnings": [
+      "/project/colour",
+      "/project/tasks/0/estimate"
+    ]
+  },
+  {
+    "file": "deep-nesting-40.json",
+    "valid": true,
+    "schema": true,
+    "warnings": [
+      "/project/tasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0"
+    ],
+    "stats": {
+      "taskDepth": 40,
+      "leaves": 1
+    }
+  },
+  {
+    "file": "deep-nesting-70.json",
+    "valid": false,
+    "schema": true,
+    "errors": [
+      "/project/tasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0/subtasks/0"
+    ]
+  },
+  {
+    "file": "bad-syntax.json",
+    "valid": false,
+    "schema": null,
+    "errors": [
+      "(file)"
+    ]
+  },
+  {
+    "file": "bad-no-version.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/schemaVersion"
+    ]
+  },
+  {
+    "file": "bad-newer-version.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/schemaVersion"
+    ]
+  },
+  {
+    "file": "bad-no-name.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/name"
+    ]
+  },
+  {
+    "file": "bad-empty-name.json",
+    "valid": false,
+    "schema": true,
+    "errors": [
+      "/project/name"
+    ]
+  },
+  {
+    "file": "bad-missing-title.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/tasks/0/subtasks/0/title"
+    ]
+  },
+  {
+    "file": "bad-priority.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/tasks/0/priority"
+    ]
+  },
+  {
+    "file": "bad-date-format.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/tasks/0/dueDate"
+    ]
+  },
+  {
+    "file": "bad-date-not-real.json",
+    "valid": false,
+    "schema": true,
+    "errors": [
+      "/project/tasks/0/dueDate"
+    ]
+  },
+  {
+    "file": "bad-both-keys.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "(root)"
+    ]
+  },
+  {
+    "file": "bad-duplicate-id.json",
+    "valid": false,
+    "schema": true,
+    "errors": [
+      "/project/tasks/1/id"
+    ]
+  },
+  {
+    "file": "bad-title-too-long.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/tasks/0/title"
+    ]
+  },
+  {
+    "file": "bad-subtasks-not-array.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/tasks/0/subtasks"
+    ]
+  },
+  {
+    "file": "bad-subprojects-not-array.json",
+    "valid": false,
+    "schema": false,
+    "errors": [
+      "/project/subprojects"
+    ]
+  }
+]

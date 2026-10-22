@@ -1,0 +1,86 @@
+{
+  "fixture": "../sample-project.json",
+  "note": "Titles are unique within the sample. \"project\" is the project total; other keys are task titles.",
+  "initial": {
+    "project": [
+      13,
+      30
+    ],
+    "Research & discovery": [
+      6,
+      7
+    ],
+    "Design": [
+      4,
+      9
+    ],
+    "Build": [
+      3,
+      10
+    ],
+    "Launch": [
+      0,
+      4
+    ],
+    "Frontend": [
+      1,
+      5
+    ]
+  },
+  "steps": [
+    {
+      "op": "toggle",
+      "title": "Hero component",
+      "expect": {
+        "project": [
+          14,
+          30
+        ],
+        "Build": [
+          4,
+          10
+        ],
+        "Frontend": [
+          2,
+          5
+        ]
+      }
+    },
+    {
+      "op": "toggle",
+      "title": "Frontend",
+      "expect": {
+        "project": [
+          17,
+          30
+        ],
+        "Build": [
+          7,
+          10
+        ],
+        "Frontend": [
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "op": "toggle",
+      "title": "Frontend",
+      "expect": {
+        "project": [
+          12,
+          30
+        ],
+        "Build": [
+          2,
+          10
+        ],
+        "Frontend": [
+          0,
+          5
+        ]
+      }
+    }
+  ]
+}

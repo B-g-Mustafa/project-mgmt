@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "x",
+    "tasks": [
+      {
+        "id": "a",
+        "title": "1"
+      },
+      {
+        "id": "a",
+        "title": "2"
+      }
+    ]
+  }
+}

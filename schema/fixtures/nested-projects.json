@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Q1 Launch",
+    "shortDescription": "Everything for the launch.",
+    "tasks": [
+      {
+        "title": "Kick-off meeting",
+        "done": true,
+        "completedAt": "2026-12-01T10:00:00Z"
+      }
+    ],
+    "subprojects": [
+      {
+        "name": "Website",
+        "tasks": [
+          {
+            "title": "Design",
+            "subtasks": [
+              {
+                "title": "Wireframes",
+                "done": true
+              },
+              {
+                "title": "Visuals"
+              }
+            ]
+          },
+          {
+            "title": "Build"
+          }
+        ]
+      },
+      {
+        "name": "Talk",
+        "subprojects": [
+          {
+            "name": "Slides",
+            "tasks": [
+              {
+                "title": "Outline",
+                "done": true
+              },
+              {
+                "title": "Draft"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
