@@ -1,0 +1,86 @@
+import type { Mutation, Project, ProjectRow, Task, TaskRow } from '@tally/core';
+
+export type Table = 'projects' | 'tasks';
+
+/**
+ * Why a call failed. The engine decides what to do from this, not from the backend's error text.
+ *  - offline:     no network. Keep working, retry with backoff.
+ *  - auth:        not signed in or session expired. Stop retrying until the app signs in again.
+ *  - unavailable: the server answered with a 5xx, or is unreachable in a way that is not "offline"
+ *                 (for example a free Supabase project that has been paused). Retry slowly and tell the user.
+ *  - rejected:    the server refused this data (a constraint failed). Retrying cannot help.
+ */
+export type SyncErrorKind = 'offline' | 'auth' | 'unavailable' | 'rejected';
+export class SyncError extends Error {
+  constructor(public readonly kind: SyncErrorKind, message: string) { super(message); this.name = 'SyncError'; }
+}
+
+/** The one thing a backend has to provide. Supabase is one implementation; a fake and a Postgres test double are others. */
+export interface SyncRemote {
+  pushProjects(rows: ProjectRow[]): Promise<void>;
+  pushTasks(rows: TaskRow[]): Promise<void>;
+  /** Rows with `server_updated_at` strictly after `since` (null = from the beginning), oldest first, at most `limit`. */
+  pullProjects(since: string | null, limit: number): Promise<ProjectRow[]>;
+  pullTasks(since: string | null, limit: number): Promise<TaskRow[]>;
+  /** Call `onChange` whenever another device changed something. Returns an unsubscribe function. */
+  subscribe(onChange: () => void): () => void;
+}
+
+export interface RowKey { id: string; updatedAt: string }
+
+/** Device-local persistence (IndexedDB on web, SQLite on Mac). The engine never touches storage directly. */
+export interface LocalStore {
+  loadAll(): Promise<{ projects: Project[]; tasks: Task[] }>;
+  getProjects(ids: string[]): Promise<Project[]>;
+  getTasks(ids: string[]): Promise<Task[]>;
+  /** A local edit: save the entities AND queue them for upload, in ONE transaction. */
+  commit(projects: Project[], tasks: Task[]): Promise<void>;
+  /** Entities that came from the server: save only (nothing to upload). */
+  applyRemote(projects: Project[], tasks: Task[]): Promise<void>;
+  /** Oldest-first slice of the upload queue. The queue holds at most one (latest) row per id. */
+  peekOutbox(limit: number): Promise<{ projects: ProjectRow[]; tasks: TaskRow[] }>;
+  /** Remove queue entries that were uploaded, but only if they have not been superseded by a newer edit meanwhile. */
+  ackOutbox(projects: RowKey[], tasks: RowKey[]): Promise<void>;
+  /** Move a row the server refuses out of the queue so it cannot block everything behind it. */
+  rejectOutbox(table: Table, id: string, reason: string): Promise<void>;
+  rejected(): Promise<Array<{ table: Table; id: string; reason: string }>>;
+  /** Queue every local row for upload (first sign-in, "merge"). */
+  enqueueAll(): Promise<void>;
+  clearAll(): Promise<void>;
+  outboxSize(): Promise<number>;
+  getMeta(key: string): Promise<string | null>;
+  setMeta(key: string, value: string | null): Promise<void>;
+}
+
+export type SyncState = 'idle' | 'syncing' | 'offline' | 'signed-out' | 'unavailable';
+export interface SyncStatus {
+  state: SyncState;
+  /** edits waiting to upload */
+  pending: number;
+  /** rows the server refused (see LocalStore.rejected) */
+  rejected: number;
+  lastSyncAt: string | null;
+  /** human-readable detail for the last failure, if any */
+  error: string | null;
+}
+
+/** What changed on this device because of a pull. The app should refresh its Workspace from these. */
+export interface RemoteChange { projects: Project[]; tasks: Task[] }
+
+export interface Scheduler {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+export interface SyncOptions {
+  store: LocalStore;
+  remote: SyncRemote;
+  onStatus?: (s: SyncStatus) => void;
+  onRemoteChange?: (c: RemoteChange) => void;
+  now?: () => number;
+  scheduler?: Scheduler;
+  /** rows per request */
+  pageSize?: number;
+}
+
+export type { Mutation };
