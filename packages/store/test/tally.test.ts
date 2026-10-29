@@ -1,0 +1,309 @@
+import { Workspace } from '@tally/core';
+import { MemoryStore } from '@tally/sync';
+import { describe, expect, it, vi } from 'vitest';
+import { Tally, ValidationError } from '../src';
+
+const T0 = Date.parse('2026-12-10T10:00:00.000Z');
+async function make(o: { store?: MemoryStore; record?: (m: never) => Promise<void> } = {}) {
+  let n = 0, id = 0;
+  const store = o.store ?? new MemoryStore();
+  const tally = await Tally.open({ store, now: () => new Date(T0 + ++n * 1000).toISOString(), newId: () => `id${String(++id).padStart(3, '0')}`, coalesceMs: 60_000, ...(o.record ? { record: o.record as never } : {}) });
+  return { tally, store };
+}
+const titles = (t: Tally, project: string, parent: string | null = null): string[] => (parent ? t.workspace.childTasks(parent) : t.workspace.rootTasks(project)).map(x => x.title);
+const tree = (t: Tally, project: string): unknown => { const walk = (ts: ReturnType<Workspace['rootTasks']>): unknown[] => ts.map(x => { const k = t.workspace.childTasks(x.id); return k.length ? { [x.title]: walk(k) } : x.title; }); return walk(t.workspace.rootTasks(project)); };
+const counts = (t: Tally, p: string) => t.workspace.projectCounts(p);
+
+describe('projects', () => {
+  it('creates, validates, nests and counts', async () => {
+    const { tally } = await make();
+    const a = tally.createProject({ name: 'A' });
+    const b = tally.createProject({ name: 'B', parentId: a.id, color: '#257de0', dueDate: '2027-01-01' });
+    expect(tally.projectList().map(x => [x.project.name, x.depth])).toEqual([['A', 0], ['B', 1]]);
+    expect(tally.projectPath(b.id).map(p => p.name)).toEqual(['A', 'B']);
+    expect(() => tally.createProject({ name: '  ' })).toThrow(ValidationError);
+    expect(() => tally.createProject({ name: 'x'.repeat(121) })).toThrow(/too long/);
+    expect(() => tally.createProject({ name: 'ok', color: 'blue' })).toThrow(/Colour/);
+    expect(() => tally.createProject({ name: 'ok', dueDate: '31/12/2027' })).toThrow(/Dates/);
+    expect(tally.projectList()).toHaveLength(2);                                  // failed commands changed nothing
+  });
+
+  it('sibling projects keep creation order', async () => {
+    const { tally } = await make();
+    for (const n of ['one', 'two', 'three']) tally.createProject({ name: n });
+    expect(tally.projectList().map(x => x.project.name)).toEqual(['one', 'two', 'three']);
+  });
+
+  it('edits and deletes (with subprojects and tasks), all undoable', async () => {
+    const { tally } = await make();
+    const a = tally.createProject({ name: 'A' }); const b = tally.createProject({ name: 'B', parentId: a.id });
+    tally.addTask({ projectId: b.id, title: 'x' });
+    tally.updateProject(a.id, { name: 'A2' });
+    expect(tally.workspace.getProject(a.id)!.name).toBe('A2');
+    tally.deleteProject(a.id);
+    expect(tally.projectList()).toEqual([]);
+    tally.undo();
+    expect(tally.projectList().map(x => x.project.name)).toEqual(['A2', 'B']);
+    expect(counts(tally, a.id)).toEqual({ done: 0, total: 1 });
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+});
+
+describe('tasks', () => {
+  async function seeded() {
+    const m = await make(); const p = m.tally.createProject({ name: 'P' });
+    const ids: Record<string, string> = {};
+    for (const n of ['a', 'b', 'c']) ids[n] = m.tally.addTask({ projectId: p.id, title: n }).id;
+    return { ...m, p, ids };
+  }
+
+  it('adds at the end, first, and after a given sibling', async () => {
+    const { tally, p, ids } = await seeded();
+    tally.addTask({ projectId: p.id, title: 'first', afterId: null });
+    tally.addTask({ projectId: p.id, title: 'after-a', afterId: ids.a });
+    tally.addTask({ projectId: p.id, title: 'last' });
+    expect(titles(tally, p.id)).toEqual(['first', 'a', 'after-a', 'b', 'c', 'last']);
+  });
+
+  it('validates titles and limits', async () => {
+    const { tally, p } = await seeded();
+    expect(() => tally.addTask({ projectId: p.id, title: '' })).toThrow(/empty/);
+    expect(() => tally.addTask({ projectId: p.id, title: 'x'.repeat(201) })).toThrow(/too long/);
+    expect(() => tally.updateTask(tally.workspace.rootTasks(p.id)[0]!.id, { title: '  ' })).toThrow(ValidationError);
+    expect(() => tally.updateTask(tally.workspace.rootTasks(p.id)[0]!.id, { tags: Array.from({ length: 21 }, (_, i) => `t${i}`) })).toThrow(/tags/);
+    expect(titles(tally, p.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('indent / outdent / move build and reshape the tree', async () => {
+    const { tally, p, ids } = await seeded();
+    expect(tally.indent(ids.a!)).toBe(false);                                // nothing above it
+    expect(tally.indent(ids.b!)).toBe(true);                                 // b under a
+    expect(tally.indent(ids.c!)).toBe(true);                                 // c under a, after b
+    expect(tree(tally, p.id)).toEqual([{ a: ['b', 'c'] }]);
+    expect(tally.move(ids.c!, -1)).toBe(true);
+    expect(tree(tally, p.id)).toEqual([{ a: ['c', 'b'] }]);
+    expect(tally.move(ids.c!, -1)).toBe(false);
+    expect(tally.outdent(ids.b!)).toBe(true);                                // b becomes a sibling right after a
+    expect(tree(tally, p.id)).toEqual([{ a: ['c'] }, 'b']);
+    expect(tally.outdent(ids.b!)).toBe(false);                               // already top level
+    expect(tally.outdent(ids.c!, ids.a!)).toBe(false);                       // cannot leave the zoomed-in task
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('outdent puts the task directly after its parent, ahead of the parent’s later siblings', async () => {
+    const { tally, p, ids } = await seeded();
+    tally.indent(ids.b!);                                                    // a > b ; c
+    tally.outdent(ids.b!);
+    expect(titles(tally, p.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('ticking rolls progress up; ticking a group ticks all and toggling again reopens', async () => {
+    const { tally, p, ids } = await seeded();
+    tally.indent(ids.b!); tally.indent(ids.c!);                              // a > b, c
+    expect(counts(tally, p.id)).toEqual({ done: 0, total: 2 });
+    expect(tally.toggle(ids.b!)).toEqual({ changed: 1, reopened: false });
+    expect(counts(tally, p.id)).toEqual({ done: 1, total: 2 });
+    expect(tally.toggle(ids.a!)).toEqual({ changed: 1, reopened: false });   // only c was open
+    expect(tally.workspace.isComplete(ids.a!)).toBe(true);
+    expect(tally.toggle(ids.a!)).toEqual({ changed: 2, reopened: true });
+    expect(counts(tally, p.id)).toEqual({ done: 0, total: 2 });
+  });
+
+  it('adding a subtask to a done task reopens it', async () => {
+    const { tally, p, ids } = await seeded();
+    tally.toggle(ids.a!);
+    tally.addTask({ projectId: p.id, parentId: ids.a, title: 'follow-up' });
+    expect(tally.workspace.isComplete(ids.a!)).toBe(false);
+    expect(counts(tally, p.id)).toEqual({ done: 0, total: 3 });
+  });
+
+  it('refuses nesting deeper than 64 levels and leaves the tree untouched', async () => {
+    const { tally, p } = await seeded();
+    let parent: string | null = null;
+    for (let i = 0; i < 64; i++) parent = tally.addTask({ projectId: p.id, parentId: parent, title: `d${i}` }).id;
+    expect(() => tally.addTask({ projectId: p.id, parentId: parent, title: 'too deep' })).toThrow(/64 levels/);
+    expect(tally.workspace.getTask(parent!)).toBeTruthy();
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('collapse is saved but is not an undo step', async () => {
+    const { tally, store, p, ids } = await seeded();
+    tally.indent(ids.b!);
+    const label = tally.undoLabel();
+    tally.setCollapsed(ids.a!, true);
+    await tally.flush();
+    expect(tally.undoLabel()).toBe(label);
+    expect((await store.getTasks([ids.a!]))[0]!.collapsed).toBe(true);
+    expect(tally.workspace.getTask(ids.a!)!.collapsed).toBe(true);
+    void p;
+  });
+});
+
+describe('undo and redo', () => {
+  it('walks back and forward through every kind of edit', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'a' }), b = tally.addTask({ projectId: p.id, title: 'b' });
+    tally.indent(b.id);
+    tally.toggle(b.id);
+    tally.updateTask(a.id, { title: 'A!' });
+    tally.deleteTask(a.id);
+    expect(titles(tally, p.id)).toEqual([]);
+    const states: unknown[] = [];
+    while (tally.canUndo()) { tally.undo(); states.push(tree(tally, p.id)); expect(tally.workspace.verify()).toEqual([]); }
+    expect(states[0]).toEqual([{ 'A!': ['b'] }]);                            // after undoing the delete
+    expect(states.at(-1)).toEqual([]);                                       // everything undone, even the project's tasks
+    while (tally.canRedo()) { tally.redo(); expect(tally.workspace.verify()).toEqual([]); }
+    expect(titles(tally, p.id)).toEqual([]);
+    tally.undo();
+    expect(counts(tally, p.id)).toEqual({ done: 1, total: 1 });              // b is still ticked after delete→undo
+  });
+
+  it('a new edit clears the redo stack', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' });
+    tally.addTask({ projectId: p.id, title: 'a' });
+    tally.undo();
+    expect(tally.canRedo()).toBe(true);
+    tally.addTask({ projectId: p.id, title: 'b' });
+    expect(tally.canRedo()).toBe(false);
+    expect(tally.redo()).toBeNull();
+  });
+
+  it('undoing a group tick restores each leaf’s previous state', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'a' });
+    const x = tally.addTask({ projectId: p.id, parentId: a.id, title: 'x' }), y = tally.addTask({ projectId: p.id, parentId: a.id, title: 'y' });
+    tally.toggle(x.id);
+    tally.toggle(a.id);                                                      // ticks y only
+    tally.undo();
+    expect(counts(tally, p.id)).toEqual({ done: 1, total: 2 });
+    expect(tally.workspace.getTask(x.id)!.done).toBe(true);
+    expect(tally.workspace.getTask(y.id)!.done).toBe(false);
+  });
+
+  it('merges rapid edits with the same key into one step but keeps the ORIGINAL value for undo', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'original' });
+    tally.updateTask(a.id, { title: 'o' }, 'title'); tally.updateTask(a.id, { title: 'on' }, 'title'); tally.updateTask(a.id, { title: 'final' }, 'title');
+    tally.undo();
+    expect(tally.workspace.getTask(a.id)!.title).toBe('original');
+    tally.redo();
+    expect(tally.workspace.getTask(a.id)!.title).toBe('final');
+  });
+
+  it('undo is saved as a normal newer edit so other devices receive it', async () => {
+    const { tally, store } = await make();
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'a' });
+    await tally.flush();
+    const created = (await store.getTasks([a.id]))[0]!.updatedAt;
+    tally.undo();
+    await tally.flush();
+    const tomb = (await store.getTasks([a.id]))[0]!;
+    expect(tomb.deletedAt).not.toBeNull();
+    expect(tomb.updatedAt > created).toBe(true);
+    tally.redo();
+    await tally.flush();
+    const back = (await store.getTasks([a.id]))[0]!;
+    expect(back.deletedAt).toBeNull();
+    expect(back.updatedAt > tomb.updatedAt).toBe(true);
+  });
+});
+
+describe('import and export', () => {
+  const file = JSON.stringify({ schemaVersion: 1, project: { name: 'Imported', tasks: [{ title: 'a', subtasks: [{ title: 'b', done: true }, { title: 'c' }] }], subprojects: [{ name: 'Sub', tasks: [{ title: 'd' }] }] } });
+
+  it('imports as one undoable step and reports problems without changing anything', async () => {
+    const { tally } = await make();
+    tally.createProject({ name: 'Existing' });
+    const bad = tally.importJson('{"schemaVersion":1,"project":{"tasks":[]}}');
+    expect(bad.ok).toBe(false);
+    expect(tally.projectList()).toHaveLength(1);
+    const ok = tally.importJson(file);
+    expect(ok.ok).toBe(true);
+    expect(tally.projectList().map(x => [x.project.name, x.depth])).toEqual([['Existing', 0], ['Imported', 0], ['Sub', 1]]);
+    expect(counts(tally, ok.rootProjectIds[0]!)).toEqual({ done: 1, total: 3 });
+    tally.undo();
+    expect(tally.projectList().map(x => x.project.name)).toEqual(['Existing']);
+    tally.redo();
+    expect(tally.projectList()).toHaveLength(3);
+  });
+
+  it('can import under an existing project', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'Parent' });
+    const r = tally.importJson(file, { parentProjectId: p.id });
+    expect(tally.workspace.getProject(r.rootProjectIds[0]!)!.parentId).toBe(p.id);
+    expect(tally.projectPath(r.rootProjectIds[0]!).map(x => x.name)).toEqual(['Parent', 'Imported']);
+  });
+
+  it('export then import reproduces the project', async () => {
+    const { tally } = await make();
+    const r = tally.importJson(file);
+    const text = tally.exportProject(r.rootProjectIds[0]!);
+    const { tally: other } = await make();
+    const r2 = other.importJson(text);
+    expect(r2.ok).toBe(true);
+    expect(other.projectList().map(x => x.project.name)).toEqual(['Imported', 'Sub']);
+    expect(counts(other, r2.rootProjectIds[0]!)).toEqual({ done: 1, total: 3 });
+  });
+});
+
+describe('persistence', () => {
+  it('saves in the background and a fresh Tally over the same store sees the same data', async () => {
+    const { tally, store } = await make();
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'a' }); tally.addTask({ projectId: p.id, parentId: a.id, title: 'a1' });
+    tally.toggle(a.id);
+    await tally.flush();
+    expect(await store.outboxSize()).toBe(3);                                // project + 2 tasks, latest version each
+    const again = await Tally.open({ store });
+    expect(counts(again, p.id)).toEqual({ done: 1, total: 1 });
+    expect(again.workspace.getTask(a.id)!.title).toBe('a');
+  });
+
+  it('a save that fails is reported but does not stop later saves or the UI model', async () => {
+    const store = new MemoryStore();
+    const onPersistError = vi.fn();
+    let fail = true;
+    const tally = await Tally.open({ store, onPersistError, record: async m => { if (fail) throw new Error('disk full'); await store.commit(m.projects, m.tasks); } });
+    const p = tally.createProject({ name: 'P' });
+    await tally.flush();
+    expect(onPersistError).toHaveBeenCalledTimes(1);
+    expect(tally.workspace.getProject(p.id)).toBeTruthy();                    // memory still has it
+    fail = false;
+    tally.addTask({ projectId: p.id, title: 'later' });
+    await tally.flush();
+    expect((await store.loadAll()).tasks).toHaveLength(1);
+  });
+
+  it('uses a custom record function (e.g. the sync engine) instead of writing to the store directly', async () => {
+    const seen: number[] = [];
+    const { tally } = await make({ record: async (m: { tasks: unknown[]; projects: unknown[] }) => { seen.push(m.projects.length + m.tasks.length); } });
+    const p = tally.createProject({ name: 'P' });
+    tally.addTask({ projectId: p.id, title: 'a' });
+    await tally.flush();
+    expect(seen).toEqual([1, 1]);
+  });
+
+  it('notifies subscribers on every change and on reload', async () => {
+    const { tally, store } = await make();
+    const fn = vi.fn();
+    const off = tally.subscribe(fn);
+    const v = tally.getVersion();
+    const p = tally.createProject({ name: 'P' });
+    tally.addTask({ projectId: p.id, title: 'a' });
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(tally.getVersion()).toBe(v + 2);
+    await store.applyRemote([], [{ ...tally.workspace.rootTasks(p.id)[0]!, id: 'remote', title: 'from elsewhere' }]);
+    await tally.reload();
+    expect(tally.workspace.getTask('remote')!.title).toBe('from elsewhere');
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(tally.canUndo()).toBe(false);                                      // history cleared after a reload
+    off(); tally.createProject({ name: 'Q' });
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+});
