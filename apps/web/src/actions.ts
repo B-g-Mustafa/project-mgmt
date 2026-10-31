@@ -1,0 +1,55 @@
+import { dayDiff } from '@tally/core';
+import type { Tally } from '@tally/store';
+import { download, slug, today } from './format';
+import { openProject, toast, ui } from './ui';
+
+/** Run a model command; show validation or limit problems as a toast instead of crashing. */
+export function safe<T>(fn: () => T): T | undefined {
+  try { return fn(); } catch (e) { toast((e as Error).message || 'Something went wrong'); return undefined; }
+}
+
+export function tick(tally: Tally, id: string): void {
+  const r = safe(() => tally.toggle(id));
+  if (r && r.changed > 1) toast(`${r.reopened ? 'Reopened' : 'Marked'} ${r.changed} tasks${r.reopened ? '' : ' done'}`, true);
+}
+
+export function undo(tally: Tally): void { const l = tally.undo(); if (l) { ensureVisible(tally); toast(`Undid: ${l.toLowerCase()}`); } }
+export function redo(tally: Tally): void { const l = tally.redo(); if (l) { ensureVisible(tally); toast(`Redid: ${l.toLowerCase()}`); } }
+/** After an undo the open project or selection may no longer exist. */
+function ensureVisible(tally: Tally): void {
+  const s = ui.get();
+  if (s.projectId && !tally.workspace.getProject(s.projectId)) ui.set({ view: 'home', projectId: null, selectedId: null, focusId: null, editingId: null, draft: null });
+  else if (s.selectedId && !tally.workspace.getTask(s.selectedId)) ui.set({ selectedId: null, editingId: null });
+}
+
+export function removeTask(tally: Tally, id: string, rowsBefore: string[]): void {
+  const i = rowsBefore.indexOf(id);
+  const next = rowsBefore[i + 1] ?? rowsBefore[i - 1] ?? null;
+  const title = tally.workspace.getTask(id)?.title ?? '';
+  const n = safe(() => tally.deleteTask(id));
+  if (n === undefined) return;
+  ui.set({ selectedId: next, editingId: null, draft: null });
+  toast(n > 0 ? `Deleted “${title}” and ${n} task${n === 1 ? '' : 's'} inside` : `Deleted “${title}”`, true);
+}
+
+export function exportProject(tally: Tally, id: string): void {
+  const p = tally.workspace.getProject(id); if (!p) return;
+  download(`${slug(p.name)}.tally.json`, tally.exportProject(id));
+  toast(`Exported “${p.name}”`);
+}
+
+/** Jump to a task, revealing it (expanding its ancestors). */
+export function gotoTask(tally: Tally, taskId: string): void {
+  const t = tally.workspace.getTask(taskId); if (!t) return;
+  for (const a of tally.workspace.ancestors(taskId)) tally.setCollapsed(a.id, false);
+  openProject(t.projectId);
+  ui.set({ selectedId: taskId });
+  setTimeout(() => document.querySelector(`[data-id="${taskId}"]`)?.scrollIntoView?.({ block: 'center' }), 0);
+}
+
+export const dueState = (due: string | null, complete: boolean): 'over' | 'soon' | 'later' | null => {
+  if (!due) return null;
+  if (complete) return 'later';
+  const n = dayDiff(today(), due);
+  return n < 0 ? 'over' : n <= 7 ? 'soon' : 'later';
+};
