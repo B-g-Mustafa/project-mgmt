@@ -1,0 +1,225 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Project, Task } from '@tally/core';
+import { dayDiff } from '@tally/core';
+import { safe, tick } from './actions';
+import { useTally } from './context';
+import { fmt, md, pct, today } from './format';
+import { Icon, PrioIcon, Ring } from './icons';
+import { visibleRows, type Row } from './rows';
+import { openProject, ui, useUI, type Draft } from './ui';
+
+function ProgressLine({ done, total, label }: { done: number; total: number; label: string }) {
+  const p = pct(done, total);
+  return (
+    <div className="pbar">
+      <span className="pct">{total ? `${p}%` : '–'}</span>
+      <div className="bar" role="progressbar" aria-label={`${label} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}><i style={{ width: `${p}%` }} /></div>
+      <span className="count">{total ? `${done} of ${total} tasks` : 'No tasks yet'}</span>
+    </div>
+  );
+}
+
+function Header({ project }: { project: Project }) {
+  const tally = useTally();
+  const ws = tally.workspace;
+  const focusId = useUI(s => s.focusId);
+  const focus = focusId ? ws.getTask(focusId) : undefined;
+  const c = ws.projectCounts(project.id);
+  if (focus) {
+    const path = [...ws.ancestors(focus.id).reverse(), focus];
+    const fc = ws.taskCounts(focus.id);
+    return (
+      <div className="ph">
+        <div className="crumbs">
+          <button onClick={() => ui.set({ focusId: null })}>{project.name}</button>
+          {path.slice(0, -1).map(a => <span key={a.id}><span>›</span><button onClick={() => ui.set({ focusId: a.id })}>{a.title}</button></span>)}
+        </div>
+        <h1>{focus.title}</h1>
+        {focus.shortDescription && <p className="short">{focus.shortDescription}</p>}
+        <ProgressLine done={fc.done} total={fc.total} label={focus.title} />
+      </div>
+    );
+  }
+  return (
+    <div className="ph">
+      <h1>{project.name} <button className="btn ghost sq" style={{ verticalAlign: 'middle' }} aria-label="Edit project" title="Edit project" onClick={() => ui.set({ modal: { kind: 'edit', id: project.id } })}><Icon name="edit" size={14} /></button></h1>
+      {project.shortDescription && <p className="short">{project.shortDescription}</p>}
+      {project.longDescription && <details className="about"><summary>About this project</summary><div className="md" dangerouslySetInnerHTML={{ __html: md(project.longDescription) }} /></details>}
+      <ProgressLine done={c.done} total={c.total} label={project.name} />
+    </div>
+  );
+}
+
+function Subprojects({ project }: { project: Project }) {
+  const ws = useTally().workspace;
+  const kids = ws.subprojects(project.id);
+  if (!kids.length) return null;
+  return (
+    <>
+      <div className="subs">
+        <div className="subs-h">Subprojects</div>
+        {kids.map(c => { const k = ws.projectCounts(c.id); return (
+          <button key={c.id} className="subrow" onClick={() => openProject(c.id)}>
+            <span className="pdot" style={{ background: c.color ?? 'var(--s1)' }} /><span className="n">{c.name}</span>
+            <span className="bar" aria-hidden="true"><i style={{ width: `${pct(k.done, k.total)}%` }} /></span>
+            <span className="count">{k.done}/{k.total}</span><span className="count dd">{c.dueDate ? fmt(c.dueDate) : ''}</span>
+          </button>
+        ); })}
+      </div>
+      {ws.rootTasks(project.id).length > 0 && <div className="subs-h" style={{ margin: '4px 0 6px' }}>Tasks in this project</div>}
+    </>
+  );
+}
+
+function DueChip({ task, complete }: { task: Task; complete: boolean }) {
+  if (!task.dueDate) return null;
+  const n = dayDiff(today(), task.dueDate);
+  if (!complete && n < 0) return <span className="chip over"><Icon name="alert" size={12} />Overdue {-n}d</span>;
+  if (!complete && n <= 7) return <span className="chip soon"><Icon name="clock" size={12} />{fmt(task.dueDate)} · {n === 0 ? 'today' : `${n}d`}</span>;
+  return <span className="chip">{fmt(task.dueDate)}</span>;
+}
+
+function TitleInput({ initial, placeholder, onKeyDown, onBlur, label }: { initial: string; placeholder?: string; label: string; onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>, value: string) => void; onBlur: (value: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { const i = ref.current; if (i && document.activeElement !== i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
+  return <input ref={ref} className="title-input" defaultValue={initial} placeholder={placeholder} aria-label={label} maxLength={200} onKeyDown={e => onKeyDown(e, e.currentTarget.value)} onBlur={e => onBlur(e.currentTarget.value)} />;
+}
+
+function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; editing: boolean }) {
+  const tally = useTally();
+  const { task: t, depth, counts, branch } = row;
+  const complete = counts.total > 0 && counts.done === counts.total;
+  const done = branch ? complete : t.done;
+  const query = useUI(s => s.query);
+  const focusId = useUI(s => s.focusId);
+
+  const commitTitle = (v: string): boolean => {
+    const next = v.trim();
+    if (!next || next === t.title) return true;
+    return safe(() => { tally.updateTask(t.id, { title: next }); return true; }) ?? false;
+  };
+  const finish = () => ui.set({ editingId: null });
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>, v: string) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (e.key === 'Escape') { e.preventDefault(); finish(); }
+    else if (e.key === 'Enter' && mod) { e.preventDefault(); commitTitle(v); tick(tally, t.id); }
+    else if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (commitTitle(v)) ui.set({ editingId: null, draft: { projectId: t.projectId, parentId: t.id, afterId: tally.workspace.childTasks(t.id).at(-1)?.id ?? null } }); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (commitTitle(v)) ui.set({ editingId: null, draft: { projectId: t.projectId, parentId: t.parentId, afterId: t.id } }); }
+    else if (e.key === 'Tab') { e.preventDefault(); if (commitTitle(v)) safe(() => (e.shiftKey ? tally.outdent(t.id, focusId) : tally.indent(t.id))); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); safe(() => tally.move(t.id, e.key === 'ArrowUp' ? -1 : 1)); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const rows = visibleRows(tally.workspace, t.projectId, focusId, query), i = rows.findIndex(r => r.task.id === t.id), n = rows[i + (e.key === 'ArrowUp' ? -1 : 1)];
+      if (commitTitle(v) && n) ui.set({ editingId: n.task.id, selectedId: n.task.id });
+    }
+  };
+
+  return (
+    <div className={`row ${selected ? 'sel' : ''} ${editing ? 'editing' : ''} ${done ? 'done' : ''}`} role="treeitem" aria-level={depth + 1} aria-expanded={branch ? !t.collapsed || !!query : undefined} aria-selected={selected} data-id={t.id}
+      onClick={() => ui.set({ selectedId: t.id })} onDoubleClick={e => { if (!(e.target as HTMLElement).closest('button')) ui.set({ selectedId: t.id, editingId: t.id }); }}>
+      <span className="handle" title="Drag to reorder (coming soon; use ⌥↑ ⌥↓ for now)"><Icon name="grip" size={14} /></span>
+      <span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} />
+      {branch
+        ? <button className="chev" aria-expanded={!t.collapsed} aria-label={`${t.collapsed ? 'Expand' : 'Collapse'} “${t.title}”`} onClick={e => { e.stopPropagation(); tally.setCollapsed(t.id, !t.collapsed); }}><Icon name="chevron" size={14} /></button>
+        : <span className="chev none" />}
+      {branch
+        ? <button className={`check branch ${complete ? 'on' : ''}`} role="checkbox" aria-checked={complete ? true : counts.done ? 'mixed' : false} aria-label={`Mark all of “${t.title}” ${complete ? 'open' : 'done'}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(tally, t.id); }}>
+          <Ring value={counts.total ? counts.done / counts.total : 0} size={20} stroke={2.6} /><Icon name="check" size={14} className="tick" /></button>
+        : <button className={`check ${t.done ? 'on' : ''}`} role="checkbox" aria-checked={t.done} aria-label={`Done: ${t.title}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(tally, t.id); }}><Icon name="check" size={14} className="tick" /></button>}
+      <div className="tt">
+        {editing
+          ? <TitleInput initial={t.title} label="Task title" onKeyDown={onKey} onBlur={v => { if (ui.get().editingId === t.id) { commitTitle(v); finish(); } }} />
+          : <span className="title">{t.title}</span>}
+        {t.shortDescription && <span className="sdesc">{t.shortDescription}</span>}
+      </div>
+      <div className="meta">
+        {t.tags.slice(0, 2).map(g => <span key={g} className="tag">#{g}</span>)}
+        <DueChip task={t} complete={done} />
+        {branch && <span className="count" title={`${counts.done} of ${counts.total} tasks done`}>{counts.done}/{counts.total}</span>}
+        {t.priority > 0 && <PrioIcon level={t.priority} />}
+      </div>
+    </div>
+  );
+}
+
+function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
+  const tally = useTally();
+  const focusId = useUI(s => s.focusId);
+  const create = (v: string): Task | undefined => {
+    const title = v.trim(); if (!title) return undefined;
+    return safe(() => tally.addTask({ projectId: draft.projectId, parentId: draft.parentId, afterId: draft.afterId, title }));
+  };
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>, v: string) => {
+    if (e.key === 'Escape') { e.preventDefault(); ui.set({ draft: null }); }
+    else if (e.key === 'Enter' && e.altKey) { e.preventDefault(); const t = create(v); if (t) { e.currentTarget.value = ''; ui.set({ selectedId: t.id, draft: { projectId: t.projectId, parentId: t.id, afterId: null } }); } }
+    else if (e.key === 'Enter') { e.preventDefault(); const t = create(v); if (t) { e.currentTarget.value = ''; ui.set({ selectedId: t.id, draft: { projectId: t.projectId, parentId: t.parentId, afterId: t.id } }); } else ui.set({ draft: null }); }
+    else if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      if (draft.afterId) ui.set({ draft: { ...draft, parentId: draft.afterId, afterId: tally.workspace.childTasks(draft.afterId).at(-1)?.id ?? null } });   // become a child of the task above
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      const parent = draft.parentId ? tally.workspace.getTask(draft.parentId) : undefined;
+      if (parent && parent.id !== focusId) ui.set({ draft: { ...draft, parentId: parent.parentId, afterId: parent.id } });
+    }
+  };
+  return (
+    <div className="row editing draftrow" style={{ paddingLeft: 0 }}>
+      <span className="handle" /><span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} /><span className="chev none" />
+      <span className="check" aria-hidden="true" style={{ opacity: 0.5 }} />
+      <div className="tt"><TitleInput initial="" label="New task title" placeholder="New task: Enter to add, Tab to nest, Esc to stop" onKeyDown={onKey}
+        onBlur={v => { if (ui.get().draft) { const t = create(v); ui.set({ draft: null, ...(t ? { selectedId: t.id } : {}) }); } }} /></div>
+    </div>
+  );
+}
+
+export function Outline({ project }: { project: Project }) {
+  const tally = useTally();
+  const ws = tally.workspace;
+  const focusId = useUI(s => s.focusId), query = useUI(s => s.query), selectedId = useUI(s => s.selectedId), editingId = useUI(s => s.editingId), draft = useUI(s => s.draft);
+  const rows = visibleRows(ws, project.id, focusId, query);
+
+  // where the draft row goes: after the last visible row of the sibling it follows (or right under its parent)
+  let draftAt = -1, draftDepth = 0;
+  if (draft && draft.projectId === project.id) {
+    const rowOf = (id: string) => rows.findIndex(r => r.task.id === id);
+    if (draft.afterId && rowOf(draft.afterId) >= 0) {
+      const i = rowOf(draft.afterId), d = rows[i]!.depth; let j = i + 1;
+      while (j < rows.length && rows[j]!.depth > d) j++;
+      draftAt = j; draftDepth = d;
+    } else if (draft.parentId && rowOf(draft.parentId) >= 0) { draftAt = rowOf(draft.parentId) + 1; draftDepth = rows[draftAt - 1]!.depth + 1; }
+    else if (!draft.parentId || draft.parentId === focusId) { draftAt = 0; draftDepth = 0; }
+  }
+  const addAtEnd = () => {
+    const sibs = focusId ? ws.childTasks(focusId) : ws.rootTasks(project.id);
+    ui.set({ draft: { projectId: project.id, parentId: focusId, afterId: sibs.at(-1)?.id ?? null }, editingId: null });
+  };
+  // one flat keyed list, so the draft input keeps its typed text when Tab moves it
+  const items: ReactNode[] = rows.map(r => <TaskRow key={r.task.id} row={r} selected={selectedId === r.task.id} editing={editingId === r.task.id} />);
+  if (draft && draftAt >= 0) items.splice(draftAt, 0, <DraftRow key="draft" draft={draft} depth={draftDepth} />);
+  const empty = !rows.length && !draft && !focusId && !query && ws.rootTasks(project.id).length === 0;
+
+  return (
+    <>
+      <Header project={project} />
+      {!focusId && <Subprojects project={project} />}
+      <div className="bar-row">
+        {focusId ? <span /> : <button className="btn ghost" onClick={() => ui.set({ modal: { kind: 'new', parentId: project.id } })}><Icon name="plus" size={14} />Add subproject</button>}
+        <label className="filter"><Icon name="search" size={14} /><input placeholder="Filter tasks…" aria-label="Filter tasks" value={query} onChange={e => ui.set({ query: e.target.value })} /></label>
+      </div>
+      {empty ? (
+        <div className="empty"><Icon name="outline" size={36} /><h2>Type your first task</h2>
+          <p>Press <span className="kbd">Enter</span> for a new task, <span className="kbd">Tab</span> to make it a subtask. Nest as deep as you like.</p>
+          <div className="acts"><button className="btn primary" onClick={addAtEnd}><Icon name="plus" size={14} />Add task</button><button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Import JSON</button></div></div>
+      ) : (
+        <>
+          <div className="tree" role="tree" aria-label="Tasks">
+            {items}
+            {!rows.length && query && <p style={{ color: 'var(--ink-2)' }}>No tasks match your filter.</p>}
+          </div>
+          <button className="addrow" onClick={addAtEnd}><Icon name="plus" size={14} />Add task<span className="kbd">Enter</span></button>
+        </>
+      )}
+    </>
+  );
+}
+
