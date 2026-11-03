@@ -1,0 +1,63 @@
+# Tally (working title): a project tracker where progress rolls up by itself
+
+A small, fast project tool. A project is a **tree of tasks of any depth**, and **projects nest too**. Tick leaves and every parent, subproject, project ring and the dashboard update instantly. Create projects with the keyboard and mouse, or **import / export JSON**. Planned as a **web app**, a **native Mac app** and a **minimal iOS app**, all local-first, syncing through **Supabase**.
+
+**Status:** design done · M1 done (`@tally/core` + Supabase schema) · sync package done (`@tally/sync`) · **M2 done: the web app runs** (`apps/web`) · 204 tests · next: wire sync into the app, Mac shell, iOS.
+
+## Start here
+
+| Read | What it is |
+|---|---|
+| [`design/prototype/index.html`](design/prototype/index.html) | **Interactive prototype.** Nested projects (subprojects panel, breadcrumbs), a flat sidebar you can hide with `⌘\`, real progress roll-up, outline editing, JSON import, dashboard. Light/dark, Web/Mac frames |
+| [`docs/01-research.md`](docs/01-research.md) | Survey of 12 tools, the gap we fill, sources |
+| [`docs/02-product-spec.md`](docs/02-product-spec.md) | Scope, user stories, keyboard map, dashboard, open questions |
+| [`docs/03-data-model-and-json.md`](docs/03-data-model-and-json.md) | Data model, progress algorithm, JSON format and import rules |
+| [`docs/04-architecture.md`](docs/04-architecture.md) | Web + Mac + iOS architecture, repo layout, milestones, risks |
+| [`docs/05-design-system.md`](docs/05-design-system.md) | Tokens, components, sidebar behaviour, accessibility |
+| [`docs/06-sync-and-ios.md`](docs/06-sync-and-ios.md) | Supabase sync design, free-plan realities, the iOS app |
+| [`packages/core`](packages/core) | **M1**: engine, importer/exporter, metrics, sync row mapping |
+| [`apps/web`](apps/web) | **The web app (M2)**: React + Vite. Home, outline editor, inspector, dashboard, import/export, command palette, undo/redo, themes, hideable sidebar. Saves to IndexedDB |
+| [`packages/store`](packages/store) | **App model (`Tally`)**: every command, undo/redo, background saving, and the IndexedDB store |
+| [`packages/sync`](packages/sync) | **Sync**: outbox, push, cursor pull, realtime, backoff, Supabase adapter, fake remote for tests |
+| [`supabase/`](supabase) | Postgres migration (row-level security, last-writer-wins) + setup steps |
+| [`schema/`](schema) | JSON Schema, sample project, shared fixtures for other languages (Swift) |
+
+## Commands
+
+```bash
+npm install                 # once
+npm test                    # 204 tests: engine, importer, SQL migration, sync (two devices through real Postgres), app model, IndexedDB, web UI
+npm run dev -w @tally/web   # the web app at http://localhost:5173
+npm run build -w @tally/web # production build (about 76 kB gzipped)
+npm run typecheck
+python3 -m http.server 4173 --directory design/prototype    # then open http://localhost:4173
+```
+
+## Key decisions (change any of them)
+
+1. **One recursive task type and one recursive project type**, unlimited depth (capped at 64 task levels / 32 project levels so every project can always be exported and re-imported).
+2. **Progress is derived**: `done leaves ÷ total leaves`, including subprojects. Incremental updates keep a tick O(depth).
+3. **Local-first; Supabase is an optional sync target.** Apps work offline without an account. Conflicts: newest row wins, enforced by a database trigger.
+4. **One React + TypeScript UI** for web and Mac (Tauri 2); **native SwiftUI** for iOS.
+5. **Open JSON format** that round-trips, including nested projects.
+
+## Questions for you
+
+1. Tasks get a **title** plus a short and a long description, or should the short description *be* the title?
+2. Leaf-weighted progress (default) or each top-level section counts equally?
+3. Tauri (shared UI, recommended) or fully native SwiftUI for the Mac app?
+4. Keep the name "Tally"?
+5. Email sign-in only, or Sign in with Apple too (needs a paid Apple Developer account)? Do you have one?
+6. Are you fine with the Supabase free plan pausing after about a week idle, or would you rather self-host later?
+
+## What the web app does today (M2)
+
+Create projects and subprojects; build task trees from the keyboard (Enter, Tab, Shift+Tab, Alt+arrows); tick tasks with live roll-up; edit details in the inspector; filter; zoom into a branch; dashboard with burn-up chart; JSON import with validation and preview, and export; ⌘K palette; undo/redo; light/dark; hideable sidebar; everything saved locally (IndexedDB) and restored on reload.
+
+**Not yet:** drag-and-drop reordering (use ⌥↑/⌥↓), virtualised rows for 10,000-task projects (fine for hundreds; untested beyond that in the UI), cloud sync wiring and sign-in screens (the engine is built and tested; the app does not call it yet), installable/offline PWA shell, editing a project's parent after creation, accessibility audit with a screen reader.
+
+## Next steps
+
+1. **You:** create the free Supabase project and run the migration ([`supabase/README.md`](supabase/README.md)); I can't create accounts for you.
+2. **Wire sync into the web app:** sign-in screen, `SyncEngine` + `SupabaseRemote`, sync status indicator. Needs your Supabase URL and anon key to test for real.
+3. **Then:** Mac shell (Tauri, SQLite `LocalStore`), and the iOS app.

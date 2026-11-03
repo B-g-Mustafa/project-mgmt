@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "design-prototype", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4173", "--directory", "design/prototype"], "port": 4173 },
+    { "name": "web-app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--workspace", "@tally/web", "--", "--port", "5173", "--strictPort"], "port": 5173 }
+  ]
+}
