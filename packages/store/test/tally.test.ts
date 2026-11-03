@@ -307,3 +307,69 @@ describe('persistence', () => {
     expect(fn).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('moving things (drag and drop, reparenting)', () => {
+  async function seeded() {
+    const m = await make(); const p = m.tally.createProject({ name: 'P' });
+    const t = (title: string, parentId: string | null = null) => m.tally.addTask({ projectId: p.id, parentId, title }).id;
+    const a = t('a'), b = t('b'), c = t('c'), a1 = t('a1', a);
+    return { ...m, p, a, b, c, a1 };
+  }
+
+  it('moves a task to first, last, after a sibling, and into another task', async () => {
+    const { tally, p, a, b, c } = await seeded();
+    expect(tally.moveTaskTo(c, { parentId: null, afterId: null })).toBe(true);
+    expect(titles(tally, p.id)).toEqual(['c', 'a', 'b']);
+    expect(tally.moveTaskTo(c, { parentId: null })).toBe(true);
+    expect(titles(tally, p.id)).toEqual(['a', 'b', 'c']);
+    expect(tally.moveTaskTo(c, { parentId: null, afterId: a })).toBe(true);
+    expect(titles(tally, p.id)).toEqual(['a', 'c', 'b']);
+    expect(tally.moveTaskTo(b, { parentId: a })).toBe(true);
+    expect(tree(tally, p.id)).toEqual([{ a: ['a1', 'b'] }, 'c']);
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('reports no change when the task would stay where it is, and records no history', async () => {
+    const { tally, p, a, b } = await seeded();
+    const label = tally.undoLabel();
+    expect(tally.moveTaskTo(b, { parentId: null, afterId: a })).toBe(false);   // already right after a
+    expect(tally.moveTaskTo(a, { parentId: null, afterId: null })).toBe(false); // already first
+    expect(tally.undoLabel()).toBe(label);
+    expect(titles(tally, p.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refuses to drop a task inside itself or its descendants, and into a stale position', async () => {
+    const { tally, p, a, a1 } = await seeded();
+    expect(() => tally.moveTaskTo(a, { parentId: a1 })).toThrow(/own subtree/);
+    expect(() => tally.moveTaskTo(a, { parentId: null, afterId: 'ghost' })).toThrow(ValidationError);
+    expect(tree(tally, p.id)).toEqual([{ a: ['a1'] }, 'b', 'c']);
+  });
+
+  it('a move is one undo step and moves progress with the task', async () => {
+    const { tally, p, a, b, a1 } = await seeded();
+    tally.toggle(b);
+    tally.moveTaskTo(b, { parentId: a });
+    expect(counts(tally, p.id)).toEqual({ done: 1, total: 3 });
+    expect(tally.workspace.taskCounts(a)).toEqual({ done: 1, total: 2 });
+    tally.undo();
+    expect(tally.workspace.taskCounts(a)).toEqual({ done: 0, total: 1 });
+    void a1;
+  });
+
+  it('moves projects between parents, as the last child, with roll-up following', async () => {
+    const { tally } = await make();
+    const x = tally.createProject({ name: 'X' }), y = tally.createProject({ name: 'Y' }), z = tally.createProject({ name: 'Z', parentId: y.id });
+    tally.addTask({ projectId: z.id, title: 't' });
+    expect(tally.moveProject(z.id, x.id)).toBe(true);
+    expect(tally.projectList().map(e => [e.project.name, e.depth])).toEqual([['X', 0], ['Z', 1], ['Y', 0]]);
+    expect(counts(tally, x.id)).toEqual({ done: 0, total: 1 });
+    expect(counts(tally, y.id)).toEqual({ done: 0, total: 0 });
+    expect(tally.moveProject(z.id, x.id)).toBe(false);
+    expect(() => tally.moveProject(x.id, z.id)).toThrow(/own subtree/);
+    expect(tally.moveProject(z.id, null)).toBe(true);
+    expect(tally.projectList().map(e => e.project.name)).toEqual(['X', 'Y', 'Z']);
+    tally.undo();
+    expect(tally.projectList().map(e => [e.project.name, e.depth])).toEqual([['X', 0], ['Z', 1], ['Y', 0]]);
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+});
