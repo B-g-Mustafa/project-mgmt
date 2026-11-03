@@ -112,6 +112,13 @@ export class Tally {
     if (patch.dueDate !== undefined) clean.dueDate = this.date(patch.dueDate);
     this.commit('Edit project', ws => ws.updateProject(id, clean, this.o.now()), coalesce && `${coalesce}:${id}`);
   }
+  /** Move a project under another project (null = top level), as its last child. */
+  moveProject(id: string, parentId: string | null): boolean {
+    const p = this.ws.getProject(id); if (!p || p.parentId === parentId) return false;
+    const sibs = this.ws.subprojects(parentId).filter(x => x.id !== id);
+    this.commit('Move project', ws => ws.moveProject(id, { parentId, position: positionBetween(sibs.at(-1)?.position ?? null, null) }, this.o.now()));
+    return true;
+  }
   deleteProject(id: string): void { this.commit('Delete project', ws => ws.removeProject(id, this.o.now())); }
 
   // ───────────── task commands ─────────────
@@ -173,6 +180,24 @@ export class Tally {
     this.commit('Move', ws => ws.moveTask(id, { parentId: t.parentId, position }, this.o.now()));
     return true;
   }
+  /**
+   * Move a task anywhere in its project (drag and drop uses this).
+   * `afterId`: null = first child, undefined = last child, otherwise right after that sibling.
+   * Returns false when the task would end up exactly where it already is.
+   */
+  moveTaskTo(id: string, to: { parentId: string | null; afterId?: string | null }): boolean {
+    const t = this.ws.getTask(id); if (!t) return false;
+    const sibs = (to.parentId ? this.ws.childTasks(to.parentId) : this.ws.rootTasks(t.projectId)).filter(s => s.id !== id);
+    const i = to.afterId === undefined ? sibs.length - 1 : to.afterId === null ? -1 : sibs.findIndex(s => s.id === to.afterId);
+    if (to.afterId && i < 0) throw new ValidationError('That drop position is no longer valid');
+    const before = (t.parentId === to.parentId ? this.siblings(t) : []).map(s => s.id);
+    const order = sibs.map(s => s.id); order.splice(i + 1, 0, id);
+    if (before.length && before.join() === order.join()) return false;
+    const position = positionBetween(sibs[i]?.position ?? null, sibs[i + 1]?.position ?? null);
+    this.commit('Move', ws => ws.moveTask(id, { parentId: to.parentId, position }, this.o.now()));
+    return true;
+  }
+
   /** Delete a task and everything under it. Returns how many tasks were INSIDE it (0 for a plain task). */
   deleteTask(id: string): number {
     let inside = -1;
