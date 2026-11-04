@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Project, Task } from '@tally/core';
 import { dayDiff } from '@tally/core';
-import { safe, tick } from './actions';
+import { canDrop, dropTask, safe, tick, type DropZone } from './actions';
 import { useTally } from './context';
 import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
@@ -92,6 +92,25 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
   const done = branch ? complete : t.done;
   const query = useUI(s => s.query);
   const focusId = useUI(s => s.focusId);
+  const dropZone = useUI(s => (s.dropOver === t.id ? s.dropZone : null));
+  const dragging = useUI(s => s.dragId === t.id);
+
+  // ── drag and drop: the grip is the drag handle; the whole row is the drop target ──
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    const dragId = ui.get().dragId;
+    if (!dragId || !canDrop(tally, dragId, t.id)) { if (ui.get().dropOver === t.id) ui.set({ dropOver: null, dropZone: null }); return; }
+    e.preventDefault();
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = r.height ? (e.clientY - r.top) / r.height : 0.5;
+    const zone: DropZone = y < 0.3 ? 'before' : y > 0.7 ? 'after' : 'inside';
+    if (ui.get().dropOver !== t.id || ui.get().dropZone !== zone) ui.set({ dropOver: t.id, dropZone: zone });
+  };
+  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const { dragId, dropZone: zone } = ui.get();
+    e.preventDefault();
+    ui.set({ dragId: null, dropOver: null, dropZone: null });
+    if (dragId && zone) dropTask(tally, dragId, t.id, zone);
+  };
 
   const commitTitle = (v: string): boolean => {
     const next = v.trim();
@@ -115,9 +134,11 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
   };
 
   return (
-    <div className={`row ${selected ? 'sel' : ''} ${editing ? 'editing' : ''} ${done ? 'done' : ''}`} role="treeitem" aria-level={depth + 1} aria-expanded={branch ? !t.collapsed || !!query : undefined} aria-selected={selected} data-id={t.id}
+    <div className={`row ${selected ? 'sel' : ''} ${editing ? 'editing' : ''} ${done ? 'done' : ''} ${dragging ? 'dragging' : ''} ${dropZone ? `drop-${dropZone}` : ''}`} onDragOver={onDragOver} onDrop={onDrop} role="treeitem" aria-level={depth + 1} aria-expanded={branch ? !t.collapsed || !!query : undefined} aria-selected={selected} data-id={t.id}
       onClick={() => ui.set({ selectedId: t.id })} onDoubleClick={e => { if (!(e.target as HTMLElement).closest('button')) ui.set({ selectedId: t.id, editingId: t.id }); }}>
-      <span className="handle" title="Drag to reorder (coming soon; use ⌥↑ ⌥↓ for now)"><Icon name="grip" size={14} /></span>
+      <span className="handle" draggable title="Drag to reorder or nest (keyboard: ⌥↑ ⌥↓, Tab, ⇧Tab)"
+        onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); const row = (e.currentTarget as HTMLElement).closest('.row'); if (row) e.dataTransfer.setDragImage?.(row, 16, 12); ui.set({ dragId: t.id, selectedId: t.id }); }}
+        onDragEnd={() => ui.set({ dragId: null, dropOver: null, dropZone: null })}><Icon name="grip" size={14} /></span>
       <span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} />
       {branch
         ? <button className="chev" aria-expanded={!t.collapsed} aria-label={`${t.collapsed ? 'Expand' : 'Collapse'} “${t.title}”`} onClick={e => { e.stopPropagation(); tally.setCollapsed(t.id, !t.collapsed); }}><Icon name="chevron" size={14} /></button>

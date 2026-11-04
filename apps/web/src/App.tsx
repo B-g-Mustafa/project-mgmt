@@ -21,8 +21,8 @@ export function App() {
     const onKey = (e: KeyboardEvent) => handleKeydown(e, tally);
     document.addEventListener('keydown', onKey);
     // dropping a .json file anywhere opens the import dialog with it
-    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
-    const drop = (e: DragEvent) => { const f = e.dataTransfer?.files[0]; if (!f) return; e.preventDefault(); void f.text().then(text => ui.set({ modal: { kind: 'import', text } })); };
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); };
+    const drop = (e: DragEvent) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); void f.text().then(text => ui.set({ modal: { kind: 'import', text } })); };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
     return () => { document.removeEventListener('keydown', onKey); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, [tally]);

@@ -53,3 +53,29 @@ export const dueState = (due: string | null, complete: boolean): 'over' | 'soon'
   const n = dayDiff(today(), due);
   return n < 0 ? 'over' : n <= 7 ? 'soon' : 'later';
 };
+
+export type DropZone = 'before' | 'after' | 'inside';
+
+/** Can `dragId` be dropped on `targetId`? Never onto itself or into its own subtree. */
+export function canDrop(tally: Tally, dragId: string, targetId: string): boolean {
+  if (dragId === targetId) return false;
+  return !tally.workspace.ancestors(targetId).some(a => a.id === dragId);
+}
+
+/** Move a dragged row relative to the row it was dropped on. before/after = become a sibling; inside = become the last child. */
+export function dropTask(tally: Tally, dragId: string, targetId: string, zone: DropZone): void {
+  const ws = tally.workspace, target = ws.getTask(targetId);
+  if (!target || !canDrop(tally, dragId, targetId)) return;
+  let to: { parentId: string | null; afterId?: string | null };
+  if (zone === 'inside') to = { parentId: target.id };
+  else if (zone === 'after' && ws.isBranch(target.id) && !target.collapsed) to = { parentId: target.id, afterId: null };   // right under an open group = its first child
+  else if (zone === 'after') to = { parentId: target.parentId, afterId: target.id };
+  else {
+    const sibs = (target.parentId ? ws.childTasks(target.parentId) : ws.rootTasks(target.projectId)).filter(s => s.id !== dragId);
+    const i = sibs.findIndex(s => s.id === target.id);
+    to = { parentId: target.parentId, afterId: i > 0 ? sibs[i - 1]!.id : null };
+  }
+  const moved = safe(() => tally.moveTaskTo(dragId, to));
+  if (moved && (zone === 'inside' || (to.parentId === target.id))) tally.setCollapsed(target.id, false);
+  if (moved) ui.set({ selectedId: dragId });
+}

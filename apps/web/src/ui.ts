@@ -23,6 +23,10 @@ export interface UIState {
   theme: 'light' | 'dark';
   modal: Modal;
   toast: Toast | null;
+  /** drag and drop of outline rows */
+  dragId: string | null;
+  dropOver: string | null;
+  dropZone: 'before' | 'after' | 'inside' | null;
 }
 
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -32,7 +36,7 @@ function initial(): UIState {
   const theme = (read('tally.theme') as 'light' | 'dark' | null) ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   return {
     view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '',
-    inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('tally.sidebar') !== 'closed', theme, modal: null, toast: null,
+    inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('tally.sidebar') !== 'closed', theme, modal: null, toast: null, dragId: null, dropOver: null, dropZone: null,
   };
 }
 

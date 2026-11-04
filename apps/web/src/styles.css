@@ -317,3 +317,10 @@ button.li:hover, .li.hov:hover { background: var(--hover); }
   .inspector { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; background: var(--surface); box-shadow: -12px 0 30px rgba(0, 0, 0, .18); }
   .tt { min-width: 90px; }
 }
+
+/* drag and drop */
+.row.dragging { opacity: .4; }
+.row.drop-before { box-shadow: 0 -2px 0 0 var(--s1); }
+.row.drop-after { box-shadow: 0 2px 0 0 var(--s1); }
+.row.drop-inside { background: var(--selected); box-shadow: inset 0 0 0 2px var(--s1); }
+.handle[draggable="true"]:active { cursor: grabbing; }
