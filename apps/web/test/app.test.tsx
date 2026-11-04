@@ -235,6 +235,21 @@ describe('sidebar, theme, palette', () => {
   });
 });
 
+describe('moving a project to another parent', () => {
+  it('the edit dialog lists only valid parents and re-parents on save', async () => {
+    const { user, tally } = await mount();
+    const a = tally.createProject({ name: 'A' }), b = tally.createProject({ name: 'B' }), c = tally.createProject({ name: 'C', parentId: a.id });
+    await act(async () => { ui.set({ view: 'outline', projectId: a.id }); });
+    await user.click(screen.getByRole('button', { name: 'Edit project' }));
+    const sel = await screen.findByLabelText(/^Parent project/) as HTMLSelectElement;
+    expect([...sel.options].map(o => o.textContent?.trim())).toEqual(['None (top level)', 'B']);   // not A itself, not its child C
+    await user.selectOptions(sel, b.id);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(tally.workspace.getProject(a.id)!.parentId).toBe(b.id);
+    expect(tally.projectPath(c.id).map(p => p.name)).toEqual(['B', 'A', 'C']);
+  });
+});
+
 describe('persistence', () => {
   it('everything survives a full reload (real IndexedDB code path)', async () => {
     const factory = new IDBFactory();

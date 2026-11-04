@@ -23,16 +23,21 @@ const close = () => ui.set({ modal: null });
 function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | null }) {
   const tally = useTally();
   const [name, setName] = useState(edit?.name ?? ''), [sd, setSd] = useState(edit?.shortDescription ?? ''), [ld, setLd] = useState(edit?.longDescription ?? '');
-  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(parentId ?? '');
+  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    if (edit) { if (safe(() => { tally.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color }); return true; })) close(); return; }
+    if (edit) {
+      const ok = safe(() => { tally.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color }); if ((parent || null) !== edit.parentId) tally.moveProject(edit.id, parent || null); return true; });
+      if (ok) close();
+      return;
+    }
     const p = safe(() => tally.createProject({ name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, parentId: parent || null }));
     if (p) { ui.set({ modal: null, view: 'outline', projectId: p.id, selectedId: null, focusId: null, query: '', draft: { projectId: p.id, parentId: null, afterId: null }, editingId: null }); }
   };
-  const options = tally.projectList().filter(({ project }) => !edit || (project.id !== edit.id));
+  // a project cannot become a child of itself or of one of its own subprojects
+  const options = tally.projectList().filter(({ project }) => !edit || !tally.projectPath(project.id).some(a => a.id === edit.id));
   return (
     <form onSubmit={submit}>
       <Frame title={edit ? 'Edit project' : 'New project'} onClose={close} footer={
@@ -46,8 +51,8 @@ function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | nu
         <div className="field"><label htmlFor="n-name">Name <span className="hint">required</span></label><input id="n-name" className="in" value={name} onChange={e => setName(e.target.value)} maxLength={120} placeholder="e.g. Website redesign" autoFocus autoComplete="off" /></div>
         <div className="field"><label htmlFor="n-sd">Short description <span className="hint">one line, shown on the project card</span></label><input id="n-sd" className="in" value={sd} onChange={e => setSd(e.target.value)} maxLength={200} autoComplete="off" /></div>
         <div className="field"><label htmlFor="n-ld">Long description <span className="hint">Markdown</span></label><textarea id="n-ld" className="in" rows={4} value={ld} onChange={e => setLd(e.target.value)} maxLength={20000} /></div>
-        {!edit && <div className="field"><label htmlFor="n-par">Parent project <span className="hint">optional: makes this a subproject</span></label>
-          <select id="n-par" className="in" value={parent} onChange={e => setParent(e.target.value)}><option value="">None (top level)</option>{options.map(({ project, depth }) => <option key={project.id} value={project.id}>{'  '.repeat(depth)}{project.name}</option>)}</select></div>}
+        <div className="field"><label htmlFor="n-par">Parent project <span className="hint">{edit ? 'move this project under another' : 'optional: makes this a subproject'}</span></label>
+          <select id="n-par" className="in" value={parent} onChange={e => setParent(e.target.value)}><option value="">None (top level)</option>{options.map(({ project, depth }) => <option key={project.id} value={project.id}>{'  '.repeat(depth)}{project.name}</option>)}</select></div>
         <div className="row2">
           <div className="field"><label htmlFor="n-due">Due date <span className="hint">optional</span></label><input id="n-due" className="in" type="date" value={due} onChange={e => setDue(e.target.value)} /></div>
           <div className="field"><span className="lbl" id="cl">Colour</span><div className="sw" role="group" aria-labelledby="cl">{COLORS.map(c => <button type="button" key={c} style={{ background: c }} aria-pressed={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)}>{color === c && <Icon name="check" size={14} />}</button>)}</div></div>
