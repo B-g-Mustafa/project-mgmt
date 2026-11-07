@@ -10,6 +10,7 @@ async function boot() {
   try {
     const store = await IndexedDbStore.open();
     const tally = await Tally.open({ store, onPersistError: e => toast(`Could not save your last change: ${(e as Error).message}`) });
+    if (import.meta.env.DEV) (window as unknown as { __tally: Tally }).__tally = tally;   // dev-only handle for the console and perf checks
     void navigator.storage?.persist?.();           // ask the browser not to evict our data
     createRoot(root).render(<TallyProvider value={tally}><App /></TallyProvider>);
   } catch (e) {
