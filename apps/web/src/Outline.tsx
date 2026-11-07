@@ -7,6 +7,7 @@ import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
 import { visibleRows, type Row } from './rows';
 import { openProject, ui, useUI, type Draft } from './ui';
+import { useVirtual, VIRTUAL_THRESHOLD, type VItem } from './virtual';
 
 function ProgressLine({ done, total, label }: { done: number; total: number; label: string }) {
   const p = pct(done, total);
@@ -184,7 +185,7 @@ function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
     }
   };
   return (
-    <div className="row editing draftrow" style={{ paddingLeft: 0 }}>
+    <div className="row editing draftrow" data-id="draft" style={{ paddingLeft: 0 }}>
       <span className="handle" /><span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} /><span className="chev none" />
       <span className="check" aria-hidden="true" style={{ opacity: 0.5 }} />
       <div className="tt"><TitleInput initial="" label="New task title" placeholder="New task: Enter to add, Tab to nest, Esc to stop" onKeyDown={onKey}
@@ -216,7 +217,13 @@ export function Outline({ project }: { project: Project }) {
   };
   // one flat keyed list, so the draft input keeps its typed text when Tab moves it
   const items: ReactNode[] = rows.map(r => <TaskRow key={r.task.id} row={r} selected={selectedId === r.task.id} editing={editingId === r.task.id} />);
-  if (draft && draftAt >= 0) items.splice(draftAt, 0, <DraftRow key="draft" draft={draft} depth={draftDepth} />);
+  const meta: VItem[] = rows.map(r => ({ key: r.task.id, est: r.task.shortDescription ? 54 : 36 }));
+  if (draft && draftAt >= 0) { items.splice(draftAt, 0, <DraftRow key="draft" draft={draft} depth={draftDepth} />); meta.splice(draftAt, 0, { key: 'draft', est: 36 }); }
+  // long lists: mount only the rows near the viewport (see virtual.ts)
+  const listRef = useRef<HTMLDivElement>(null);
+  const virt = useVirtual(meta, meta.length > VIRTUAL_THRESHOLD, listRef);
+  const focusKey = editingId ?? (draft ? 'draft' : selectedId);
+  useEffect(() => { if (focusKey) virt.scrollToKey(focusKey); }, [focusKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !rows.length && !draft && !focusId && !query && ws.rootTasks(project.id).length === 0;
 
   return (
@@ -233,8 +240,10 @@ export function Outline({ project }: { project: Project }) {
           <div className="acts"><button className="btn primary" onClick={addAtEnd}><Icon name="plus" size={14} />Add task</button><button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Import JSON</button></div></div>
       ) : (
         <>
-          <div className="tree" role="tree" aria-label="Tasks">
-            {items}
+          <div className="tree" role="tree" aria-label="Tasks" ref={listRef}>
+            {virt.topPad > 0 && <div aria-hidden="true" style={{ height: virt.topPad }} />}
+            {items.slice(virt.start, virt.end)}
+            {virt.bottomPad > 0 && <div aria-hidden="true" style={{ height: virt.bottomPad }} />}
             {!rows.length && query && <p style={{ color: 'var(--ink-2)' }}>No tasks match your filter.</p>}
           </div>
           <button className="addrow" onClick={addAtEnd}><Icon name="plus" size={14} />Add task<span className="kbd">Enter</span></button>
