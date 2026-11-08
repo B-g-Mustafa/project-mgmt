@@ -105,6 +105,7 @@ export class Tally {
   }
   updateProject(id: string, patch: ProjectPatch, coalesce?: string): void {
     const clean: ProjectPatch = { ...patch };
+    if (patch.status !== undefined && !['active', 'paused', 'archived'].includes(patch.status)) throw new ValidationError('Status must be active, paused or archived');
     if (patch.name !== undefined) clean.name = this.text(patch.name, 120, 'Project name', true);
     if (patch.shortDescription !== undefined) clean.shortDescription = this.text(patch.shortDescription, 200, 'Short description');
     if (patch.longDescription !== undefined) clean.longDescription = this.text(patch.longDescription, 20000, 'Long description');
