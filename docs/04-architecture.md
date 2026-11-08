@@ -148,7 +148,7 @@ Same `packages/ui` runs inside the webview; the shell injects the SQLite reposit
 |---|---|---|---|
 | M0 | **Design & plan** (this) | S | Prototype + docs reviewed |
 | M1 | **`core` package + Supabase schema** ✔ **done** | M | 111 tests green: engine with incremental O(depth) counters (checked against a full recompute by a property test, and mutation-tested), nested projects, importer/exporter, ordering, ULIDs, dashboard metrics, sync row mapping and merge, and the SQL migration (RLS, last-writer-wins, privileges) tested in Postgres. Shared fixtures in `schema/fixtures/` |
-| M2 | **Web MVP** ✔ **done** (drag-and-drop and row virtualisation deferred) | L | Home, outline editor (keyboard, mouse, ⌥-arrows), inspector, new project, subprojects, import/export, IndexedDB persistence, undo/redo, plus the dashboard, ⌘K palette, themes and hideable sidebar pulled forward from M3/M4. 59 tests (41 model and store, 18 UI) |
+| M2 | **Web MVP** ✔ **done** | L | Home, outline editor (keyboard, mouse, ⌥-arrows), inspector, new project, subprojects, import/export, IndexedDB persistence, undo/redo, drag-and-drop, project re-parenting, windowed rows (10k tasks: open 39 ms, was 754 ms), plus the dashboard, ⌘K palette, themes and hideable sidebar pulled forward from M3/M4 |
 | M3 | **Dashboard** | M | Six widgets from the spec, click-through to outline |
 | M4 | **Polish** | M | Command palette, search, themes, shortcut sheet, a11y pass, perf pass on 10k tasks, PWA |
 | M5 | **Mac app** | M | Tauri shell, native menus, SQLite repo, file association, signed + notarised build, updater |
