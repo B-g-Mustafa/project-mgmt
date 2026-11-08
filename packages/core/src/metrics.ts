@@ -74,8 +74,19 @@ const isOverdue = (t: Task, today: string) => !!t.dueDate && dayDiff(today, t.du
 
 export interface Burnup { start: string; days: number; scope: number[]; done: number[] }
 
-/** Daily cumulative scope (leaves created) and done (leaves completed) from the project's creation to `today`. */
-export function burnup(ws: Workspace, projectId: string, today: string): Burnup {
+/**
+ * Daily cumulative scope (leaves created) and done (leaves completed) from the project's creation to `today`.
+ * `opts.days` shows only the last N days; the values are still absolute (not re-based), so the lines keep their true height.
+ */
+export function burnup(ws: Workspace, projectId: string, today: string, opts: { days?: number } = {}): Burnup {
+  const full = burnupAll(ws, projectId, today);
+  const n = opts.days === undefined ? full.days : Math.max(1, Math.min(opts.days, full.days));
+  if (n >= full.days) return full;
+  const off = full.days - n;
+  return { start: addDays(full.start, off), days: n, scope: full.scope.slice(off), done: full.done.slice(off) };
+}
+
+function burnupAll(ws: Workspace, projectId: string, today: string): Burnup {
   const p = ws.getProject(projectId) as Project;
   const start = p.createdAt.slice(0, 10);
   const days = Math.max(0, dayDiff(start, today));
