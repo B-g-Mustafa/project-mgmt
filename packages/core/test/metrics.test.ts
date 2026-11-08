@@ -60,3 +60,25 @@ describe('metrics across nested projects', () => {
     ]);
   });
 });
+
+describe('burn-up range', () => {
+  const { ws, rootIds } = load('sample-project.json');
+  const id = rootIds[0]!;
+  const full = burnup(ws, id, '2026-12-19');
+
+  it('shows only the last N days but keeps true (not re-based) values', () => {
+    const r = burnup(ws, id, '2026-12-19', { days: 30 });
+    expect(r.days).toBe(30);
+    expect(r.start).toBe('2026-11-19');
+    expect(r.scope).toHaveLength(31);
+    expect(r.done[0]).toBe(full.done[17]);                 // 47 - 30
+    expect(r.done.at(-1)).toBe(13);
+    expect(r.scope.at(-1)).toBe(30);
+  });
+
+  it('a range longer than the history is the whole history; a tiny range is at least one day', () => {
+    expect(burnup(ws, id, '2026-12-19', { days: 999 })).toEqual(full);
+    expect(burnup(ws, id, '2026-12-19', { days: 0 }).days).toBe(1);
+    expect(burnup(ws, id, '2026-12-19', {})).toEqual(full);
+  });
+});

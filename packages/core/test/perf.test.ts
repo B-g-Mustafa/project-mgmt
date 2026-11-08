@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportProjects, parseProjectFile, Workspace } from '../src';
+import { burnup, exportProjects, metrics, parseProjectFile, sections, Workspace } from '../src';
 
 /** 10,000 tasks: 50 sections x 4 groups x 50 leaves, three levels deep. The spec budgets: open < 300 ms, tick < 16 ms. */
 function bigFile(): string {
@@ -58,5 +58,15 @@ describe('performance at 10,000 tasks (budgets are generous so slow CI machines 
     expect(t).toBeLessThan(1500);
     expect(parseProjectFile(out).stats.leaves).toBe(10_000);
     console.info(`export: ${t.toFixed(0)} ms, ${(out.length / 1e6).toFixed(1)} MB`);
+  });
+
+  it('dashboard metrics, sections and a year of burn-up stay interactive at 10k tasks', () => {
+    const ws = Workspace.from(r.data!.projects, r.data!.tasks);
+    const id = r.rootProjectIds[0]!;
+    const m = ms(() => metrics(ws, id, '2026-12-19'));
+    const s = ms(() => sections(ws, id));
+    const b = ms(() => burnup(ws, id, '2027-12-19'));      // the project was created "now"; ask for a long window anyway
+    console.info(`metrics ${m.toFixed(0)} ms, sections ${s.toFixed(0)} ms, burnup ${b.toFixed(0)} ms`);
+    expect(m).toBeLessThan(200); expect(s).toBeLessThan(50); expect(b).toBeLessThan(200);
   });
 });
