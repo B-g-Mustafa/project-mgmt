@@ -373,3 +373,26 @@ describe('moving things (drag and drop, reparenting)', () => {
     expect(tally.workspace.verify()).toEqual([]);
   });
 });
+
+describe('project status', () => {
+  it('can be paused, archived and reactivated, validated, and undone', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' });
+    expect(tally.workspace.getProject(p.id)!.status).toBe('active');
+    tally.updateProject(p.id, { status: 'paused' });
+    tally.updateProject(p.id, { status: 'archived' });
+    expect(tally.workspace.getProject(p.id)!.status).toBe('archived');
+    expect(() => tally.updateProject(p.id, { status: 'done' as never })).toThrow(/Status must be/);
+    tally.undo();
+    expect(tally.workspace.getProject(p.id)!.status).toBe('paused');
+    tally.updateProject(p.id, { status: 'active' });
+    expect(tally.workspace.getProject(p.id)!.status).toBe('active');
+  });
+
+  it('archiving keeps the tasks and their progress', async () => {
+    const { tally } = await make();
+    const p = tally.createProject({ name: 'P' }); const t = tally.addTask({ projectId: p.id, title: 'a' }); tally.toggle(t.id);
+    tally.updateProject(p.id, { status: 'archived' });
+    expect(counts(tally, p.id)).toEqual({ done: 1, total: 1 });
+  });
+});
