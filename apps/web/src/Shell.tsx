@@ -8,7 +8,10 @@ export function Sidebar() {
   const tally = useTally();
   const ws = tally.workspace;
   const view = useUI(s => s.view), current = useUI(s => s.projectId), theme = useUI(s => s.theme);
-  const list = tally.projectList();
+  const showArchived = useUI(s => s.showArchived);
+  const all = tally.projectList();
+  const archivedCount = all.filter(({ project: p }) => p.status === 'archived').length;
+  const list = all.filter(({ project: p }) => showArchived || p.status !== 'archived' || p.id === current);
   return (
     <div className="sb-inner">
       <div className="sb-top"><span className="brand"><i><Icon name="logo" size={14} /></i>Tally</span></div>
@@ -20,10 +23,11 @@ export function Sidebar() {
           const c = ws.projectCounts(p.id);
           return (
             <button key={p.id} className="nav" role="listitem" title={tally.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
-              <span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} /><span className="pname">{p.name}</span><span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
+              <span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} /><span className="pname">{p.name}</span>{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}<span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
             </button>
           );
         })}
+        {archivedCount > 0 && <button className="nav" style={{ color: 'var(--ink-2)', fontSize: 13 }} onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archivedCount} archived</button>}
         {!list.length && <div style={{ padding: '6px 10px', color: 'var(--ink-2)', fontSize: 13 }}>No projects yet.</div>}
       </div>
       <div className="sb-foot">
@@ -66,4 +70,11 @@ export function Toolbar() {
       {view === 'outline' && <button className="btn sq" aria-pressed={inspector} aria-label="Toggle inspector" title="Toggle inspector (⌘⌥I)" onClick={() => ui.set({ inspector: !inspector })}><Icon name="inspector" /></button>}
     </div>
   );
+}
+
+/** Shown on a paused or archived project, with a one-click way back. */
+export function StatusBanner({ project }: { project: { id: string; status: string } }) {
+  const tally = useTally();
+  if (project.status === 'active') return null;
+  return <div className="banner" role="status">This project is {project.status}.<button className="btn" onClick={() => tally.updateProject(project.id, { status: 'active' })}>Reactivate</button></div>;
 }

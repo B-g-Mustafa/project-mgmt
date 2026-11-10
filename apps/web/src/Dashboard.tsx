@@ -5,6 +5,7 @@ import { useTally } from './context';
 import { fmt, fmtY, pct, rel, today } from './format';
 import { Icon, Ring } from './icons';
 import { gotoTask } from './actions';
+import { StatusBanner } from './Shell';
 import { openProject, ui } from './ui';
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
@@ -87,6 +88,7 @@ export function Dashboard({ project }: { project: Project }) {
   );
   return (
     <>
+      <StatusBanner project={project} />
       <div className="ph" style={{ marginBottom: 16 }}><h1>{project.name}</h1>{project.shortDescription && <p className="short">{project.shortDescription}</p>}</div>
       <div className="dash">
         <section className="card c-hero" aria-label="Overall progress">

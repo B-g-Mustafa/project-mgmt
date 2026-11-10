@@ -324,3 +324,8 @@ button.li:hover, .li.hov:hover { background: var(--hover); }
 .row.drop-after { box-shadow: 0 2px 0 0 var(--s1); }
 .row.drop-inside { background: var(--selected); box-shadow: inset 0 0 0 2px var(--s1); }
 .handle[draggable="true"]:active { cursor: grabbing; }
+
+/* project status */
+.stat-tag { font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; margin-left: 6px; flex: none; }
+.banner { display: flex; align-items: center; gap: 12px; max-width: 900px; margin: 0 0 14px; padding: 8px 12px; border-radius: 10px; background: var(--warn-t); font-size: 13.5px; }
+.banner .btn { margin-left: auto; height: 26px; }

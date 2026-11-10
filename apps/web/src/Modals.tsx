@@ -23,13 +23,13 @@ const close = () => ui.set({ modal: null });
 function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | null }) {
   const tally = useTally();
   const [name, setName] = useState(edit?.name ?? ''), [sd, setSd] = useState(edit?.shortDescription ?? ''), [ld, setLd] = useState(edit?.longDescription ?? '');
-  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? '');
+  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? ''), [status, setStatus] = useState(edit?.status ?? 'active');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     if (edit) {
-      const ok = safe(() => { tally.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color }); if ((parent || null) !== edit.parentId) tally.moveProject(edit.id, parent || null); return true; });
+      const ok = safe(() => { tally.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, status }); if ((parent || null) !== edit.parentId) tally.moveProject(edit.id, parent || null); return true; });
       if (ok) close();
       return;
     }
@@ -53,6 +53,9 @@ function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | nu
         <div className="field"><label htmlFor="n-ld">Long description <span className="hint">Markdown</span></label><textarea id="n-ld" className="in" rows={4} value={ld} onChange={e => setLd(e.target.value)} maxLength={20000} /></div>
         <div className="field"><label htmlFor="n-par">Parent project <span className="hint">{edit ? 'move this project under another' : 'optional: makes this a subproject'}</span></label>
           <select id="n-par" className="in" value={parent} onChange={e => setParent(e.target.value)}><option value="">None (top level)</option>{options.map(({ project, depth }) => <option key={project.id} value={project.id}>{'  '.repeat(depth)}{project.name}</option>)}</select></div>
+        {edit && <div className="field"><label htmlFor="n-status">Status</label>
+          <select id="n-status" className="in" value={status} onChange={e => setStatus(e.target.value as Project['status'])}>
+            <option value="active">Active</option><option value="paused">Paused (stays visible, marked as paused)</option><option value="archived">Archived (hidden from the sidebar and Home)</option></select></div>}
         <div className="row2">
           <div className="field"><label htmlFor="n-due">Due date <span className="hint">optional</span></label><input id="n-due" className="in" type="date" value={due} onChange={e => setDue(e.target.value)} /></div>
           <div className="field"><span className="lbl" id="cl">Colour</span><div className="sw" role="group" aria-labelledby="cl">{COLORS.map(c => <button type="button" key={c} style={{ background: c }} aria-pressed={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)}>{color === c && <Icon name="check" size={14} />}</button>)}</div></div>
@@ -126,17 +129,18 @@ interface Item { group: string; text: string; sub?: string; key?: string; run: (
 function Palette() {
   const tally = useTally();
   const [q, setQ] = useState(''), [i, setI] = useState(0);
-  const projectId = useUI(s => s.projectId), theme = useUI(s => s.theme), sidebar = useUI(s => s.sidebar);
+  const projectId = useUI(s => s.projectId), theme = useUI(s => s.theme), sidebar = useUI(s => s.sidebar), showArchived = useUI(s => s.showArchived);
   const ws = tally.workspace;
   const items = useMemo(() => {
     const ql = q.trim().toLowerCase(), ok = (s: string) => !ql || s.toLowerCase().includes(ql), out: Item[] = [];
     const cmds: Array<[string, string, () => void]> = [['New project…', '⌘N', () => ui.set({ modal: { kind: 'new', parentId: null } })], ['Toggle sidebar', '⌘\\', () => setSidebar(!sidebar)], ['Import JSON…', '⌘⇧I', () => ui.set({ modal: { kind: 'import', text: '' } })], ['Keyboard shortcuts', '?', () => ui.set({ modal: { kind: 'shortcuts' } })], ['Toggle light / dark theme', '', () => setTheme(theme === 'dark' ? 'light' : 'dark')], ['Undo', '⌘Z', () => undo(tally)], ['Redo', '⌘⇧Z', () => redo(tally)]];
+    cmds.push([showArchived ? 'Hide archived projects' : 'Show archived projects', '', () => ui.set({ showArchived: !showArchived })]);
     if (projectId && ws.getProject(projectId)) cmds.unshift(['New subproject in this project…', '', () => ui.set({ modal: { kind: 'new', parentId: projectId } })], ['Show dashboard', '⌘2', () => ui.set({ view: 'dashboard' })], ['Show outline', '⌘1', () => ui.set({ view: 'outline' })], ['Export this project as JSON', '⌘⇧E', () => exportProject(tally, projectId)]);
     for (const [text, key, run] of cmds) if (ok(text)) out.push({ group: 'Commands', text, key, run });
-    for (const { project: p } of tally.projectList()) if (ok(p.name)) { const c = ws.projectCounts(p.id); out.push({ group: 'Projects', text: p.name, sub: [...tally.projectPath(p.id).slice(0, -1).map(a => a.name), `${pct(c.done, c.total)}%`].join(' · '), run: () => openProject(p.id) }); }
+    for (const { project: p } of tally.projectList()) if (ok(p.name)) { const c = ws.projectCounts(p.id); out.push({ group: 'Projects', text: p.name, sub: [...tally.projectPath(p.id).slice(0, -1).map(a => a.name), `${pct(c.done, c.total)}%`, ...(p.status === 'active' ? [] : [p.status])].join(' · '), run: () => openProject(p.id) }); }
     if (ql) { let n = 0; for (const t of ws.allTasks()) { if (n >= 8) break; if (t.title.toLowerCase().includes(ql)) { n++; out.push({ group: 'Tasks', text: t.title, sub: ws.getProject(t.projectId)?.name, run: () => gotoTask(tally, t.id) }); } } }
     return out;
-  }, [q, projectId, theme, sidebar, tally, ws]);
+  }, [q, projectId, theme, sidebar, showArchived, tally, ws]);
   const run = (it?: Item) => { if (!it) return; ui.set({ modal: null }); it.run(); };
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => { listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [i]);

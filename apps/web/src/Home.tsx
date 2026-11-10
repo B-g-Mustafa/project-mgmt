@@ -4,15 +4,18 @@ import { dayDiff } from '@tally/core';
 import { useTally } from './context';
 import { fmtY, pct, today } from './format';
 import { Icon, Ring } from './icons';
-import { openProject, toast, ui } from './ui';
+import { openProject, toast, ui, useUI } from './ui';
 import { sections } from '@tally/core';
 
 export function Home() {
   const tally = useTally();
   const ws = tally.workspace;
-  const tops = ws.subprojects(null);
+  const showArchived = useUI(s => s.showArchived);
+  const allTops = ws.subprojects(null);
+  const archived = allTops.filter(p => p.status === 'archived');
+  const tops = showArchived ? allTops : allTops.filter(p => p.status !== 'archived');
   const now = today();
-  if (!tops.length) return (
+  if (!allTops.length) return (
     <div className="empty"><Icon name="outline" size={36} /><h2>Plan something</h2>
       <p>A project is a tree of tasks. Tick them off and every branch shows its own progress.</p>
       <div className="acts"><button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} />New project</button>
@@ -21,7 +24,7 @@ export function Home() {
       <p style={{ fontSize: 12.5 }}>Tip: drop a .json file anywhere on this window.</p></div>
   );
   let overdue = 0, week = 0;
-  for (const p of tops) {
+  for (const p of tops.filter(p => p.status !== 'archived')) {
     overdue += metrics(ws, p.id, now).overdue.length;
     const stack = [p.id];
     while (stack.length) { const id = stack.pop()!; for (const s of ws.subprojects(id)) stack.push(s.id); for (const r of ws.rootTasks(id)) for (const l of ws.leavesOf(r.id)) if (l.done && l.completedAt && dayDiff(l.completedAt, now) <= 6 && dayDiff(l.completedAt, now) >= 0) week++; }
@@ -31,11 +34,12 @@ export function Home() {
     <>
       <div className="home-head"><h1>Projects</h1>
         <div className="hstats"><div className="stat"><b>{tops.filter(p => p.status === 'active').length}</b><span>Active projects</span></div><div className="stat"><b>{week}</b><span>Tasks done this week</span></div><div className="stat over"><b>{overdue}</b><span><Icon name="alert" size={13} />Overdue</span></div></div></div>
+      {archived.length > 0 && <p><button className="btn ghost" onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived project{archived.length === 1 ? '' : 's'}</button></p>}
       <div className="pgrid">
         {tops.map(p => { const c = ws.projectCounts(p.id), n = nsub(p.id); return (
           <button key={p.id} className="pcard" onClick={() => openProject(p.id)}>
             <div className="top"><div className="ringwrap"><Ring value={c.total ? c.done / c.total : 0} size={60} stroke={6} /><span className="lab">{c.total ? `${pct(c.done, c.total)}%` : '–'}</span></div>
-              <div><h2><span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} />{p.name}</h2><p className="sd">{p.shortDescription || ' '}</p></div></div>
+              <div><h2><span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} />{p.name}{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}</h2><p className="sd">{p.shortDescription || ' '}</p></div></div>
             <div className="strip" aria-hidden="true">{sections(ws, p.id).map(s => <i key={s.id} style={{ flex: s.total || 1 }}><b style={{ display: 'block', width: `${pct(s.done, s.total)}%` }} /></i>)}</div>
             <div className="pfoot"><span>{c.done} of {c.total} tasks{n ? ` · ${n} subproject${n === 1 ? '' : 's'}` : ''}</span><span>{p.dueDate ? `Due ${fmtY(p.dueDate)}` : 'No due date'}</span></div>
           </button>); })}

@@ -7,6 +7,7 @@ import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
 import { visibleRows, type Row } from './rows';
 import { openProject, ui, useUI, type Draft } from './ui';
+import { StatusBanner } from './Shell';
 import { useVirtual, VIRTUAL_THRESHOLD, type VItem } from './virtual';
 
 function ProgressLine({ done, total, label }: { done: number; total: number; label: string }) {
@@ -228,6 +229,7 @@ export function Outline({ project }: { project: Project }) {
 
   return (
     <>
+      <StatusBanner project={project} />
       <Header project={project} />
       {!focusId && <Subprojects project={project} />}
       <div className="bar-row">

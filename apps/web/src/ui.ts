@@ -18,6 +18,7 @@ export interface UIState {
   draft: Draft | null;
   focusId: string | null;
   query: string;
+  showArchived: boolean;
   inspector: boolean;
   sidebar: boolean;
   theme: 'light' | 'dark';
@@ -35,7 +36,7 @@ export const write = (k: string, v: string): void => { try { localStorage.setIte
 function initial(): UIState {
   const theme = (read('tally.theme') as 'light' | 'dark' | null) ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   return {
-    view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '',
+    view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '', showArchived: false,
     inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('tally.sidebar') !== 'closed', theme, modal: null, toast: null, dragId: null, dropOver: null, dropZone: null,
   };
 }
