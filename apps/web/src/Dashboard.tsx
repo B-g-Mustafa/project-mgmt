@@ -28,7 +28,8 @@ function Burnup({ project }: { project: Project }) {
   const now = today();
   const [host, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const b = burnup(ws, project.id, now);
+  const [range, setRange] = useState<'all' | 30 | 7>('all');
+  const b = burnup(ws, project.id, now, range === 'all' ? {} : { days: range });
   if (b.days < 1) return <p style={{ color: 'var(--ink-2)' }}>Not enough history yet.</p>;
   const H = 250, m = { l: 34, r: 78, t: 12, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yMax = Math.max(5, Math.ceil(Math.max(...b.scope) * 1.12 / 5) * 5);
@@ -36,12 +37,16 @@ function Burnup({ project }: { project: Project }) {
   const path = (a: number[]) => { let d = `M${x(0).toFixed(1)} ${y(a[0]!).toFixed(1)}`; for (let i = 1; i <= b.days; i++) if (a[i] !== a[i - 1]) d += ` H${x(i).toFixed(1)} V${y(a[i]!).toFixed(1)}`; return `${d} H${x(b.days).toFixed(1)}`; };
   const sN = b.scope[b.days]!, dN = b.done[b.days]!, close = Math.abs(y(sN) - y(dN)) < 16;
   const ticks: number[] = []; for (let v = 0; v <= yMax; v += yMax > 60 ? 20 : 10) ticks.push(v);
-  const xs: number[] = []; for (let i = 0; i <= b.days; i += 7) if (i === 0 || b.days - i >= 8) xs.push(i);
+  const step = b.days <= 14 ? 2 : b.days <= 90 ? 7 : 30;          // tick spacing suited to the range
+  const xs: number[] = []; for (let i = 0; i <= b.days; i += step) if (i === 0 || b.days - i >= Math.min(8, step)) xs.push(i);
   const mt = metrics(ws, project.id, now), pace = paceEstimate(mt, b.days, now);
   const hv = hover === null ? null : { i: hover, date: addDays(b.start, hover) };
-  const rows: number[] = []; for (let i = 0; i <= b.days; i += 7) rows.push(i); rows.push(b.days);
+  const rows: number[] = []; for (let i = 0; i < b.days; i += step) rows.push(i); rows.push(b.days);
   return (
     <>
+      <div className="range" role="group" aria-label="Date range">
+        {([['All time', 'all'], ['30 days', 30], ['7 days', 7]] as const).map(([label, v]) => <button key={label} aria-pressed={range === v} onClick={() => { setRange(v); setHover(null); }}>{label}</button>)}
+      </div>
       <div className="legend"><span><i style={{ background: 'var(--s1)' }} />Done</span><span><i style={{ background: 'var(--s2)' }} />Total scope</span></div>
       <div className="chart" ref={host}>
         <svg width={W} height={H} role="img" aria-label={`Burn-up chart. On ${fmt(now)}, ${dN} of ${sN} tasks are done. Scope went from ${b.scope[0]} to ${sN} tasks since ${fmt(b.start)}.`}>
