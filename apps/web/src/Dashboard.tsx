@@ -39,7 +39,7 @@ function Burnup({ project }: { project: Project }) {
   const ticks: number[] = []; for (let v = 0; v <= yMax; v += yMax > 60 ? 20 : 10) ticks.push(v);
   const step = b.days <= 14 ? 2 : b.days <= 90 ? 7 : 30;          // tick spacing suited to the range
   const xs: number[] = []; for (let i = 0; i <= b.days; i += step) if (i === 0 || b.days - i >= Math.min(8, step)) xs.push(i);
-  const mt = metrics(ws, project.id, now), pace = paceEstimate(mt, b.days, now);
+  const mt = metrics(ws, project.id, now), pace = paceEstimate(mt, burnup(ws, project.id, now).days, now);   // history = the whole project, not the visible range
   const hv = hover === null ? null : { i: hover, date: addDays(b.start, hover) };
   const rows: number[] = []; for (let i = 0; i < b.days; i += step) rows.push(i); rows.push(b.days);
   return (
@@ -48,7 +48,16 @@ function Burnup({ project }: { project: Project }) {
         {([['All time', 'all'], ['30 days', 30], ['7 days', 7]] as const).map(([label, v]) => <button key={label} aria-pressed={range === v} onClick={() => { setRange(v); setHover(null); }}>{label}</button>)}
       </div>
       <div className="legend"><span><i style={{ background: 'var(--s1)' }} />Done</span><span><i style={{ background: 'var(--s2)' }} />Total scope</span></div>
-      <div className="chart" ref={host}>
+      <div className="chart" ref={host} tabIndex={0} role="group" aria-label="Burn-up chart. Use the left and right arrow keys to read each day; Page Up and Page Down jump a week."
+        onFocus={() => setHover(h => h ?? b.days)} onBlur={() => setHover(null)}
+        onKeyDown={e => {
+          const go = (d: number) => { e.preventDefault(); setHover(h => Math.max(0, Math.min(b.days, (h ?? b.days) + d))); };
+          if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
+          else if (e.key === 'PageUp') go(-7); else if (e.key === 'PageDown') go(7);
+          else if (e.key === 'Home') go(-b.days); else if (e.key === 'End') go(b.days);
+          else if (e.key === 'Escape') { setHover(null); (e.currentTarget as HTMLElement).blur(); }
+        }}>
+        <div className="sr-only" aria-live="polite">{hv ? `${fmtY(hv.date)}: ${b.done[hv.i]} of ${b.scope[hv.i]} tasks done, ${b.scope[hv.i]! - b.done[hv.i]!} remaining` : ''}</div>
         <svg width={W} height={H} role="img" aria-label={`Burn-up chart. On ${fmt(now)}, ${dN} of ${sN} tasks are done. Scope went from ${b.scope[0]} to ${sN} tasks since ${fmt(b.start)}.`}>
           {ticks.map(v => <g key={v}><line className={v ? 'gl' : 'axl'} x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} /><text className="tk" x={m.l - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
           {xs.map(i => <text key={i} className="tk" x={x(i)} y={H - 8} textAnchor={i === 0 ? 'start' : 'middle'}>{fmt(addDays(b.start, i))}</text>)}
