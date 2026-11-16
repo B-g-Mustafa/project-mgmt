@@ -111,20 +111,20 @@ export function Dashboard({ project }: { project: Project }) {
           <div className="hero-sub2">{left === null ? 'No due date' : left >= 0 ? `Due ${fmtY(project.dueDate!)} · ${left} days left` : `Was due ${fmtY(project.dueDate!)}`}</div>
         </section>
         <div className="stack c-right">
-          <section className="card c-strip" aria-label="Status"><h3>Status</h3>
+          <section className="card c-strip" aria-label="Status"><h2>Status</h2>
             <div className="stats4">
               <div className="stat"><b>{c.done}</b><span>Done</span></div><div className="stat"><b>{c.total - c.done}</b><span>Remaining</span></div>
               <button className="stat over" disabled={!m.overdue.length} onClick={() => m.overdue[0] && gotoTask(tally, m.overdue[0].id)}><b>{m.overdue.length}</b><span><Icon name="alert" size={13} />Overdue</span></button>
               <button className="stat soon" disabled={!m.dueSoon.length} onClick={() => m.dueSoon[0] && gotoTask(tally, m.dueSoon[0].id)}><b>{m.dueSoon.length}</b><span><Icon name="clock" size={13} />Due in 7 days</span></button>
             </div></section>
-          <section className="card c-sections"><h3>Progress by section</h3>
+          <section className="card c-sections"><h2>Progress by section</h2>
             {secs.map(s => <button key={s.id} className="secrow" aria-label={`${s.title}: ${s.done} of ${s.total} done`} onClick={() => (s.kind === 'project' ? openProject(s.id, 'dashboard') : ui.set({ view: 'outline', focusId: s.id, selectedId: null }))}>
               <span className="n">{s.title}</span><span className="bar" aria-hidden="true"><i style={{ width: `${pct(s.done, s.total)}%` }} /></span><span className="count">{s.done}/{s.total}</span></button>)}</section>
         </div>
-        <section className="card c-burn"><h3>Burn-up</h3><Burnup project={project} /></section>
+        <section className="card c-burn"><h2>Burn-up</h2><Burnup project={project} /></section>
         <div className="stack c-side">
-          <section className="card c-next"><h3>Up next</h3>{m.upNext.slice(0, 5).map(x => item(x.task, x.section.title))}{!m.upNext.length && <p style={{ color: 'var(--ink-2)' }}>Everything is done.</p>}</section>
-          <section className="card c-recent"><h3>Recently completed</h3>
+          <section className="card c-next"><h2>Up next</h2>{m.upNext.slice(0, 5).map(x => item(x.task, x.section.title))}{!m.upNext.length && <p style={{ color: 'var(--ink-2)' }}>Everything is done.</p>}</section>
+          <section className="card c-recent"><h2>Recently completed</h2>
             {m.recent.map(x => <div className="li hov" key={x.task.id}><span className="check on" aria-hidden="true"><Icon name="check" size={14} className="tick" /></span><span className="tx"><b>{x.task.title}</b><small>{x.section.title}</small></span><span className="when">{rel(x.task.completedAt!, now)}</span></div>)}
             {!m.recent.length && <p style={{ color: 'var(--ink-2)' }}>Nothing ticked yet.</p>}</section>
         </div>

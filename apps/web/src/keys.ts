@@ -30,7 +30,7 @@ export function handleKeydown(e: KeyboardEvent, tally: Tally): void {
   const rows = visibleRows(ws, project.id, s.focusId, s.query);
   const i = rows.findIndex(r => r.task.id === s.selectedId), cur = rows[i];
   const select = (id: string) => { ui.set({ selectedId: id }); setTimeout(() => document.querySelector(`[data-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' }), 0); };
-  const inTree = e.target === document.body || (e.target instanceof HTMLElement && !!e.target.closest('.tree, .addrow'));
+  const inTree = e.target === document.body || (e.target instanceof HTMLElement && (e.target.id === 'main' || !!e.target.closest('.tree, .addrow')));   // <main> takes focus when a row is clicked
   if (!inTree) return;
 
   if (k === 'ArrowDown') { e.preventDefault(); const n = rows[i + 1] ?? rows[0]; if (n) select(n.task.id); }

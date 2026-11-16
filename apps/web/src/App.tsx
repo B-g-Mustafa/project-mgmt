@@ -4,7 +4,7 @@ import { Home } from './Home';
 import { Inspector } from './Inspector';
 import { Overlays } from './Modals';
 import { Outline } from './Outline';
-import { Sidebar, SidebarToggle, Toolbar } from './Shell';
+import { Sidebar, Toolbar } from './Shell';
 import { ToastView } from './Toast';
 import { useTally } from './context';
 import { handleKeydown } from './keys';
@@ -32,13 +32,13 @@ export function App() {
   const showInspector = view === 'outline' && inspector && !!project;
   return (
     <>
-      <SidebarToggle />
+      <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <div className="app">
         <aside className="sidebar" id="sidebar" aria-label="Sidebar"><Sidebar /></aside>
         <div className="main">
           <Toolbar />
           <div className="content">
-            <main className="pane">
+            <main className="pane" id="main" tabIndex={-1}>
               {view === 'home' || !project ? <Home /> : view === 'dashboard' ? <Dashboard project={project} /> : <Outline project={project} />}
             </main>
             {showInspector && <aside className="inspector" aria-label="Task details"><Inspector /></aside>}

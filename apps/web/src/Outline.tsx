@@ -186,7 +186,7 @@ function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
     }
   };
   return (
-    <div className="row editing draftrow" data-id="draft" style={{ paddingLeft: 0 }}>
+    <div className="row editing draftrow" data-id="draft" role="treeitem" aria-level={depth + 1} aria-selected="false" style={{ paddingLeft: 0 }}>
       <span className="handle" /><span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} /><span className="chev none" />
       <span className="check" aria-hidden="true" style={{ opacity: 0.5 }} />
       <div className="tt"><TitleInput initial="" label="New task title" placeholder="New task: Enter to add, Tab to nest, Esc to stop" onKeyDown={onKey}
@@ -242,7 +242,7 @@ export function Outline({ project }: { project: Project }) {
           <div className="acts"><button className="btn primary" onClick={addAtEnd}><Icon name="plus" size={14} />Add task</button><button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Import JSON</button></div></div>
       ) : (
         <>
-          <div className="tree" role="tree" aria-label="Tasks" ref={listRef}>
+          <div className="tree" role={rows.length ? 'tree' : undefined} aria-label={rows.length ? 'Tasks' : undefined} ref={listRef}>
             {virt.topPad > 0 && <div aria-hidden="true" style={{ height: virt.topPad }} />}
             {items.slice(virt.start, virt.end)}
             {virt.bottomPad > 0 && <div aria-hidden="true" style={{ height: virt.bottomPad }} />}

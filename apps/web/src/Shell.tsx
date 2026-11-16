@@ -18,17 +18,18 @@ export function Sidebar() {
       <button className="nav" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" />Home</button>
       <button className="nav" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" />Search<span className="kbd">⌘K</span></button>
       <div className="sb-label">Projects<button aria-label="New project" title="New project (⌘N)" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /></button></div>
-      <div role="list" aria-label="Projects">
+      {list.length > 0 ? <ul className="plist" aria-label="Projects">
         {list.map(({ project: p }) => {
           const c = ws.projectCounts(p.id);
           return (
-            <button key={p.id} className="nav" role="listitem" title={tally.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
+            <li key={p.id}><button className="nav" title={tally.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
               <span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} /><span className="pname">{p.name}</span>{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}<span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
-            </button>
+            </button></li>
           );
         })}
+      </ul> : <div style={{ padding: '6px 10px', color: 'var(--ink-2)', fontSize: 13 }}>No projects yet.</div>}
+      <div>
         {archivedCount > 0 && <button className="nav" style={{ color: 'var(--ink-2)', fontSize: 13 }} onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archivedCount} archived</button>}
-        {!list.length && <div style={{ padding: '6px 10px', color: 'var(--ink-2)', fontSize: 13 }}>No projects yet.</div>}
       </div>
       <div className="sb-foot">
         <button className="nav" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" />Import JSON…<span className="kbd">⌘⇧I</span></button>
@@ -50,13 +51,14 @@ export function Toolbar() {
   const project = projectId ? tally.workspace.getProject(projectId) : undefined;
   const search = <button className="searchpill" aria-label="Search or jump to" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" size={14} /><span className="txt">Search or jump to…</span><span className="kbd">⌘K</span></button>;
   if (view === 'home' || !project) return (
-    <div className="toolbar"><div className="tb-title"><span className="t">Projects</span></div><span className="sp" />{search}
+    <div className="toolbar" role="region" aria-label="Toolbar"><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" />{search}
       <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} /><span className="bt">Import JSON</span></button>
       <button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /><span className="bt">New project</span></button></div>
   );
   const path = tally.projectPath(project.id);
   return (
-    <div className="toolbar">
+    <div className="toolbar" role="region" aria-label="Toolbar">
+      <SidebarToggle />
       <div className="tb-title">
         {path.slice(0, -1).map(a => <span key={a.id} style={{ display: 'contents' }}><button className="tbcrumb" onClick={() => openProject(a.id, view)}>{a.name}</button><span className="sep" aria-hidden="true">›</span></span>)}
         <span className="pdot" style={{ background: project.color ?? 'var(--s1)' }} /><span className="t">{project.name}</span>
