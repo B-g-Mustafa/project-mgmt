@@ -6,12 +6,38 @@ import { pct } from './format';
 import { Icon } from './icons';
 import { openProject, setSidebar, setTheme, toast, ui, useUI, type Modal } from './ui';
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Keep Tab inside the dialog, and give focus back to whatever opened it when it closes. */
+function useModalFocus(ref: React.RefObject<HTMLElement>) {
+  // remembered during the FIRST RENDER: by the time effects run, autoFocus has already moved focus into the dialog
+  const openerRef = useRef<HTMLElement | null | undefined>(undefined);
+  if (openerRef.current === undefined) openerRef.current = document.activeElement as HTMLElement | null;
+  useEffect(() => {
+    const opener = openerRef.current;
+    const el = ref.current;
+    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !el) return;
+      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0]!, last = items[items.length - 1]!, active = document.activeElement;
+      if (e.shiftKey && (active === first || !el.contains(active))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (active === last || !el.contains(active))) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (opener && document.contains(opener)) opener.focus(); };
+  }, [ref]);
+}
+
 const COLORS = ['#257de0', '#00b894', '#f47230', '#6a4ce2', '#ee7fac'];
 
 function Frame({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModalFocus(ref);
   return (
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="mt">
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="mt" ref={ref}>
         <div className="mh"><h2 id="mt">{title}</h2><button type="button" className="btn ghost sq" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
         <div className="mb">{children}</div>{footer}
       </div>
@@ -143,15 +169,17 @@ function Palette() {
   }, [q, projectId, theme, sidebar, showArchived, tally, ws]);
   const run = (it?: Item) => { if (!it) return; ui.set({ modal: null }); it.run(); };
   const listRef = useRef<HTMLDivElement>(null);
+  const dlg = useRef<HTMLDivElement>(null);
+  useModalFocus(dlg);
   useEffect(() => { listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [i]);
   let g = '';
   return (
     <div className="scrim" style={{ paddingTop: '12vh' }} onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
-      <div className="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div className="pal" role="dialog" aria-modal="true" aria-label="Command palette" ref={dlg}>
         <div className="pal-in"><Icon name="search" /><input autoFocus aria-label="Search" placeholder="Jump to a project or task, or run a command…" value={q} autoComplete="off"
           onChange={e => { setQ(e.target.value); setI(0); }}
           onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setI(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1)); } else if (e.key === 'Enter') { e.preventDefault(); run(items[i]); } }} /></div>
-        <div id="pal-list" role="listbox" ref={listRef}>
+        <div id="pal-list" role="listbox" aria-label="Results" ref={listRef}>
           {items.map((it, n) => { const head = it.group !== g ? <div className="pg" key={`g${it.group}`}>{(g = it.group)}</div> : null; return (<div key={`${it.group}${n}`} style={{ display: 'contents' }}>{head}
             <button className="pi" role="option" aria-selected={n === i} onMouseEnter={() => setI(n)} onClick={() => run(it)}><Icon name={it.group === 'Projects' ? 'outline' : it.group === 'Tasks' ? 'check' : 'search'} size={14} /><span>{it.text}</span>{it.sub && <small>{it.sub}</small>}{it.key && <span className="kbd">{it.key}</span>}</button></div>); })}
           {!items.length && <div className="pg">No results</div>}
