@@ -112,3 +112,9 @@ Open `design/prototype/index.html` (or the published copy) and use **Jump to**, 
 | 8 | **Empty states** | No projects; new project with no tasks |
 
 **Designed but not wired in the prototype:** drag-and-drop reordering (handle is visible), Markdown preview, due-date picker polish, persistence (a reload resets the demo), multi-project import preview, tag filtering, search highlighting. The progress engine, outline commands, undo/redo, burn-up maths and JSON validator **are real** and are the reference behaviour for `packages/core`.
+
+## 8. Dashboard behaviours added in M3
+
+- **Range:** the burn-up has an *All time / 30 days / 7 days* control above it. Values stay absolute (the lines keep their true height), only the window changes. Tick spacing adapts (every 2 days, weekly, or monthly). The finish estimate always uses the project's whole history, not the visible range.
+- **Keyboard:** the chart is focusable. Left/Right step one day, Page Up/Down a week, Home/End the ends, Esc leaves. A polite live region announces each day ("13 Dec 2026: 12 of 30 tasks done, 18 remaining"), and the tooltip follows the focused day. A table view carries the same numbers.
+- **Status:** a project is *active*, *paused* (stays visible, tagged) or *archived* (hidden from the sidebar and Home unless "Show archived" is on, and excluded from Home's overdue and "done this week" totals). Paused and archived projects show a banner with a one-click **Reactivate**. Archived subprojects still count toward their parent's progress.

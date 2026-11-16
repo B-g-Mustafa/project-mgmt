@@ -2,7 +2,7 @@
 
 A small, fast project tool. A project is a **tree of tasks of any depth**, and **projects nest too**. Tick leaves and every parent, subproject, project ring and the dashboard update instantly. Create projects with the keyboard and mouse, or **import / export JSON**. Planned as a **web app**, a **native Mac app** and a **minimal iOS app**, all local-first, syncing through **Supabase**.
 
-**Status:** design done · M1 done (`@tally/core` + Supabase schema) · sync package done (`@tally/sync`) · **M2 done: the web app runs** (`apps/web`) · 236 tests · next: wire sync into the app, Mac shell, iOS.
+**Status:** design done · M1 done (`@tally/core` + Supabase schema) · sync package done (`@tally/sync`) · **M2 done: the web app runs** (`apps/web`) · 249 tests · next: wire sync into the app, Mac shell, iOS.
 
 ## Start here
 
@@ -26,7 +26,7 @@ A small, fast project tool. A project is a **tree of tasks of any depth**, and *
 
 ```bash
 npm install                 # once
-npm test                    # 236 tests: engine, importer, SQL migration, sync (two devices through real Postgres), app model, IndexedDB, web UI
+npm test                    # 249 tests: engine, importer, SQL migration, sync (two devices through real Postgres), app model, IndexedDB, web UI
 npm run dev -w @tally/web   # the web app at http://localhost:5173
 npm run build -w @tally/web # production build (about 76 kB gzipped)
 npm run typecheck
@@ -52,7 +52,7 @@ python3 -m http.server 4173 --directory design/prototype    # then open http://l
 
 ## What the web app does today (M2)
 
-Create projects and subprojects (and move a project under another one); build task trees from the keyboard (Enter, Tab, Shift+Tab, Alt+arrows) or by **dragging rows** (before, after or inside another row); tick tasks with live roll-up; edit details in the inspector; filter; zoom into a branch; dashboard with burn-up chart; JSON import with validation and preview, and export; ⌘K palette; undo/redo; light/dark; hideable sidebar; everything saved locally (IndexedDB) and restored on reload.
+Create projects and subprojects (and move a project under another one); build task trees from the keyboard (Enter, Tab, Shift+Tab, Alt+arrows) or by **dragging rows** (before, after or inside another row); tick tasks with live roll-up; edit details in the inspector; filter; zoom into a branch; dashboard with burn-up chart (all time / 30 / 7 days, keyboard readable); pause and archive projects; JSON import with validation and preview, and export; ⌘K palette; undo/redo; light/dark; hideable sidebar; everything saved locally (IndexedDB) and restored on reload.
 
 **Performance:** outlines longer than 300 rows are windowed. Measured in the browser with a 10,000-task project: open 39 ms (was 754 ms), tick about 25 ms including two animation frames (was 369 ms), 853 DOM nodes (was 125,000). The engine itself ticks in under a microsecond.
 
