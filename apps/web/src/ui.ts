@@ -19,6 +19,10 @@ export interface UIState {
   focusId: string | null;
   query: string;
   showArchived: boolean;
+  /** outline quick filters (combine with the text filter) */
+  show: 'all' | 'open' | 'overdue';
+  tag: string | null;
+  highOnly: boolean;
   inspector: boolean;
   sidebar: boolean;
   theme: 'light' | 'dark';
@@ -36,7 +40,7 @@ export const write = (k: string, v: string): void => { try { localStorage.setIte
 function initial(): UIState {
   const theme = (read('tally.theme') as 'light' | 'dark' | null) ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   return {
-    view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '', showArchived: false,
+    view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '', showArchived: false, show: 'all', tag: null, highOnly: false,
     inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('tally.sidebar') !== 'closed', theme, modal: null, toast: null, dragId: null, dropOver: null, dropZone: null,
   };
 }
@@ -69,6 +73,7 @@ export function setSidebar(open: boolean): void { ui.set({ sidebar: open }); wri
 export function setTheme(theme: 'light' | 'dark'): void { ui.set({ theme }); write('tally.theme', theme); }
 
 /** Navigation helpers. */
+export const clearFilters = () => ui.set({ query: '', show: 'all', tag: null, highOnly: false });
 export const goHome = () => ui.set({ view: 'home', modal: null, editingId: null, draft: null });
 export const openProject = (id: string, view: 'outline' | 'dashboard' = 'outline') =>
-  ui.set({ view, projectId: id, selectedId: null, focusId: null, query: '', editingId: null, draft: null, modal: null });
+  ui.set({ view, projectId: id, selectedId: null, focusId: null, query: '', show: 'all', tag: null, highOnly: false, editingId: null, draft: null, modal: null });

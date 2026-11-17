@@ -341,3 +341,11 @@ button.li:hover, .li.hov:hover { background: var(--hover); }
 .skip { position: absolute; left: 12px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; transition: top .12s; }
 .skip:focus { top: 10px; }
 #main:focus { outline: none; }
+
+/* quick filters and search highlight */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 900px; margin: 0 0 12px; }
+.fchip { height: 26px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 99px; font-size: 12.5px; color: var(--ink-2); }
+.fchip:hover { background: var(--hover); color: var(--ink); }
+.fchip[aria-pressed="true"] { background: var(--selected); border-color: var(--focus); color: var(--ink); font-weight: 560; }
+.fchip.clear { border-style: dashed; }
+mark { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: 0 0 0 1px var(--warn-t); }

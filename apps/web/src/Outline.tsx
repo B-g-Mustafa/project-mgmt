@@ -1,12 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Project, Task } from '@tally/core';
 import { dayDiff } from '@tally/core';
 import { canDrop, dropTask, safe, tick, type DropZone } from './actions';
 import { useTally } from './context';
 import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
-import { visibleRows, type Row } from './rows';
-import { openProject, ui, useUI, type Draft } from './ui';
+import { filtersActive, splitMatches, visibleRows, type Row } from './rows';
+import { clearFilters, openProject, ui, useUI, type Draft } from './ui';
 import { StatusBanner } from './Shell';
 import { useVirtual, VIRTUAL_THRESHOLD, type VItem } from './virtual';
 
@@ -71,6 +71,10 @@ function Subprojects({ project }: { project: Project }) {
       {ws.rootTasks(project.id).length > 0 && <div className="subs-h" style={{ margin: '4px 0 6px' }}>Tasks in this project</div>}
     </>
   );
+}
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  return <>{splitMatches(text, query).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i} style={{ display: 'contents' }}>{p.text}</span>))}</>;
 }
 
 function DueChip({ task, complete }: { task: Task; complete: boolean }) {
@@ -152,8 +156,8 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
       <div className="tt">
         {editing
           ? <TitleInput initial={t.title} label="Task title" onKeyDown={onKey} onBlur={v => { if (ui.get().editingId === t.id) { commitTitle(v); finish(); } }} />
-          : <span className="title">{t.title}</span>}
-        {t.shortDescription && <span className="sdesc">{t.shortDescription}</span>}
+          : <span className="title"><Highlight text={t.title} query={query} /></span>}
+        {t.shortDescription && <span className="sdesc"><Highlight text={t.shortDescription} query={query} /></span>}
       </div>
       <div className="meta">
         {t.tags.slice(0, 2).map(g => <span key={g} className="tag">#{g}</span>)}
@@ -199,7 +203,16 @@ export function Outline({ project }: { project: Project }) {
   const tally = useTally();
   const ws = tally.workspace;
   const focusId = useUI(s => s.focusId), query = useUI(s => s.query), selectedId = useUI(s => s.selectedId), editingId = useUI(s => s.editingId), draft = useUI(s => s.draft);
-  const rows = visibleRows(ws, project.id, focusId, query);
+  const show = useUI(s => s.show), tag = useUI(s => s.tag), highOnly = useUI(s => s.highOnly);
+  const filter = { show, tag, highOnly };
+  const rows = visibleRows(ws, project.id, focusId, query, filter);
+  const filtering = filtersActive(query, filter);
+  const version = tally.getVersion();
+  const topTags = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const t of ws.allTasks()) if (t.projectId === project.id) for (const g of t.tags) n.set(g, (n.get(g) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(x => x[0]);
+  }, [version, project.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // where the draft row goes: after the last visible row of the sibling it follows (or right under its parent)
   let draftAt = -1, draftDepth = 0;
@@ -236,6 +249,13 @@ export function Outline({ project }: { project: Project }) {
         {focusId ? <span /> : <button className="btn ghost" onClick={() => ui.set({ modal: { kind: 'new', parentId: project.id } })}><Icon name="plus" size={14} />Add subproject</button>}
         <label className="filter"><Icon name="search" size={14} /><input placeholder="Filter tasks…" aria-label="Filter tasks" value={query} onChange={e => ui.set({ query: e.target.value })} /></label>
       </div>
+      <div className="chips" role="group" aria-label="Quick filters">
+        <button className="fchip" aria-pressed={show === 'open'} onClick={() => ui.set({ show: show === 'open' ? 'all' : 'open' })}>Open</button>
+        <button className="fchip" aria-pressed={show === 'overdue'} onClick={() => ui.set({ show: show === 'overdue' ? 'all' : 'overdue' })}>Overdue</button>
+        <button className="fchip" aria-pressed={highOnly} onClick={() => ui.set({ highOnly: !highOnly })}>High priority</button>
+        {topTags.map(g => <button key={g} className="fchip" aria-pressed={tag === g} onClick={() => ui.set({ tag: tag === g ? null : g })}>#{g}</button>)}
+        {filtering && <button className="fchip clear" onClick={clearFilters}>Clear filters</button>}
+      </div>
       {empty ? (
         <div className="empty"><Icon name="outline" size={36} /><h2>Type your first task</h2>
           <p>Press <span className="kbd">Enter</span> for a new task, <span className="kbd">Tab</span> to make it a subtask. Nest as deep as you like.</p>
@@ -246,7 +266,7 @@ export function Outline({ project }: { project: Project }) {
             {virt.topPad > 0 && <div aria-hidden="true" style={{ height: virt.topPad }} />}
             {items.slice(virt.start, virt.end)}
             {virt.bottomPad > 0 && <div aria-hidden="true" style={{ height: virt.bottomPad }} />}
-            {!rows.length && query && <p style={{ color: 'var(--ink-2)' }}>No tasks match your filter.</p>}
+            {!rows.length && filtering && <p style={{ color: 'var(--ink-2)' }}>No tasks match your filters. <button className="btn ghost" onClick={clearFilters}>Clear filters</button></p>}
           </div>
           <button className="addrow" onClick={addAtEnd}><Icon name="plus" size={14} />Add task<span className="kbd">Enter</span></button>
         </>
