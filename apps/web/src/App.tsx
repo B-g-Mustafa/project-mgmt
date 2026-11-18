@@ -8,7 +8,7 @@ import { Sidebar, Toolbar } from './Shell';
 import { ToastView } from './Toast';
 import { useTally } from './context';
 import { handleKeydown } from './keys';
-import { ui, useUI } from './ui';
+import { hasSavedTheme, ui, useUI } from './ui';
 
 export function App() {
   const tally = useTally();
@@ -16,6 +16,14 @@ export function App() {
   const project = projectId ? tally.workspace.getProject(projectId) : undefined;
 
   useEffect(() => { document.body.dataset.theme = theme; }, [theme]);
+  // follow the operating system's light/dark setting until the user picks a theme themselves
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => { if (!hasSavedTheme()) ui.set({ theme: mq.matches ? 'dark' : 'light' }); };
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
   useEffect(() => { document.body.dataset.sidebar = sidebar ? 'open' : 'closed'; }, [sidebar]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => handleKeydown(e, tally);

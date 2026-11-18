@@ -35,6 +35,7 @@ export interface UIState {
 }
 
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+export const hasSavedTheme = (): boolean => read('tally.theme') !== null;
 export const write = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* storage unavailable: fine */ } };
 
 function initial(): UIState {

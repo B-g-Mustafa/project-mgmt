@@ -129,3 +129,24 @@ describe('skip link', () => {
     expect(document.getElementById('main')!.tagName).toBe('MAIN');
   });
 });
+
+describe('theme follows the operating system until the user chooses', () => {
+  function fakeMedia() {
+    const listeners = new Set<() => void>(); let dark = false;
+    window.matchMedia = ((q: string) => ({ get matches() { return dark; }, media: q, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f), addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+    return { set(v: boolean) { dark = v; listeners.forEach(f => f()); } };
+  }
+  it('switches when the system switches, and stops once the user has picked a theme', async () => {
+    const media = fakeMedia();
+    const { user } = await app();
+    expect(document.body.dataset.theme).toBe('light');
+    await act(async () => media.set(true));
+    expect(document.body.dataset.theme).toBe('dark');
+    await act(async () => media.set(false));
+    expect(document.body.dataset.theme).toBe('light');
+    await user.click(screen.getByRole('button', { name: /Dark theme/ }));          // explicit choice
+    expect(document.body.dataset.theme).toBe('dark');
+    await act(async () => media.set(false));                                        // the system changes again: ignored now
+    expect(document.body.dataset.theme).toBe('dark');
+  });
+});
