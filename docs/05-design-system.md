@@ -118,3 +118,12 @@ Open `design/prototype/index.html` (or the published copy) and use **Jump to**, 
 - **Range:** the burn-up has an *All time / 30 days / 7 days* control above it. Values stay absolute (the lines keep their true height), only the window changes. Tick spacing adapts (every 2 days, weekly, or monthly). The finish estimate always uses the project's whole history, not the visible range.
 - **Keyboard:** the chart is focusable. Left/Right step one day, Page Up/Down a week, Home/End the ends, Esc leaves. A polite live region announces each day ("13 Dec 2026: 12 of 30 tasks done, 18 remaining"), and the tooltip follows the focused day. A table view carries the same numbers.
 - **Status:** a project is *active*, *paused* (stays visible, tagged) or *archived* (hidden from the sidebar and Home unless "Show archived" is on, and excluded from Home's overdue and "done this week" totals). Paused and archived projects show a banner with a one-click **Reactivate**. Archived subprojects still count toward their parent's progress.
+
+## 9. Accessibility and polish added in M4
+
+- **Automated audit:** every screen (home, outline with inspector, draft and edit rows, dashboard) and every dialog is checked with axe-core in the test suite. Colour contrast cannot be computed in jsdom, so it is verified by the measured ratios in section 2. Findings fixed: an empty `list` and `tree`, a button given the `listitem` role, content outside landmarks (the toolbar is now a labelled region), a skipped heading level, an unnamed listbox, and a draft row that was not a valid tree item.
+- **Dialogs and the palette** trap Tab inside, focus their first field, and return focus to whatever opened them (found and fixed: the opener has to be remembered during the first render, because `autoFocus` moves focus before effects run).
+- **Skip link:** the first Tab stop is "Skip to content".
+- **Filters:** chips for Open, Overdue, High priority and the project's most-used tags, combined with the text filter; matches keep their ancestors visible and groups open while filtering; Esc clears everything; matched text is wrapped in `<mark>` (no regular expressions, so any text is safe).
+- **Theme:** follows the operating system until the user picks one, then stays put.
+- **Installable and offline:** manifest, icons (including a maskable one), and a service worker. The page loads network-first, built files cache-first; other origins (a Supabase server) and non-GET requests are never touched.
