@@ -1,5 +1,5 @@
 import {
-  exportProjects, newId as defaultNewId, parseProjectFile, positionBetween, Workspace,
+  exportProjects, newId as defaultNewId, parseProjectFile, positionBetween, positionsBetween, Workspace,
   type ImportResult, type Mutation, type Project, type ProjectPatch, type Task, type TaskPatch,
 } from '@tally/core';
 import type { LocalStore } from '@tally/sync';
@@ -127,7 +127,7 @@ export class Tally {
   addTask(o: { projectId: string; parentId?: string | null; afterId?: string | null; title: string } & TaskPatch): Task {
     const now = this.o.now();
     const parentId = o.parentId ?? null;
-    const sibs = parentId ? this.ws.childTasks(parentId) : this.ws.rootTasks(o.projectId);
+    const sibs = this.tidy(parentId ? this.ws.childTasks(parentId) : this.ws.rootTasks(o.projectId));
     const i = o.afterId === undefined ? sibs.length - 1 : o.afterId === null ? -1 : sibs.findIndex(s => s.id === o.afterId);
     const t: Task = {
       id: this.o.newId(), projectId: o.projectId, parentId, position: positionBetween(sibs[i]?.position ?? null, sibs[i + 1]?.position ?? null),
@@ -168,14 +168,14 @@ export class Tally {
   outdent(id: string, limitId: string | null = null): boolean {
     const t = this.ws.getTask(id); if (!t || !t.parentId || t.parentId === limitId) return false;
     const parent = this.ws.getTask(t.parentId)!;
-    const uncles = this.siblings(parent); const j = uncles.findIndex(s => s.id === parent.id);
-    this.commit('Outdent', ws => ws.moveTask(id, { parentId: parent.parentId, position: positionBetween(parent.position, uncles[j + 1]?.position ?? null) }, this.o.now()));
+    const uncles = this.tidy(this.siblings(parent)); const j = uncles.findIndex(s => s.id === parent.id);
+    this.commit('Outdent', ws => ws.moveTask(id, { parentId: parent.parentId, position: positionBetween(uncles[j]!.position, uncles[j + 1]?.position ?? null) }, this.o.now()));
     return true;
   }
   /** Swap with the previous (-1) or next (+1) sibling. */
   move(id: string, dir: -1 | 1): boolean {
     const t = this.ws.getTask(id); if (!t) return false;
-    const sibs = this.siblings(t); const i = sibs.findIndex(s => s.id === id); const j = i + dir;
+    const sibs = this.tidy(this.siblings(t)); const i = sibs.findIndex(s => s.id === id); const j = i + dir;
     if (i < 0 || j < 0 || j >= sibs.length) return false;
     const position = dir < 0 ? positionBetween(sibs[j - 1]?.position ?? null, sibs[j]!.position) : positionBetween(sibs[j]!.position, sibs[j + 1]?.position ?? null);
     this.commit('Move', ws => ws.moveTask(id, { parentId: t.parentId, position }, this.o.now()));
@@ -188,7 +188,7 @@ export class Tally {
    */
   moveTaskTo(id: string, to: { parentId: string | null; afterId?: string | null }): boolean {
     const t = this.ws.getTask(id); if (!t) return false;
-    const sibs = (to.parentId ? this.ws.childTasks(to.parentId) : this.ws.rootTasks(t.projectId)).filter(s => s.id !== id);
+    const sibs = this.tidy(to.parentId ? this.ws.childTasks(to.parentId) : this.ws.rootTasks(t.projectId)).filter(s => s.id !== id);
     const i = to.afterId === undefined ? sibs.length - 1 : to.afterId === null ? -1 : sibs.findIndex(s => s.id === to.afterId);
     if (to.afterId && i < 0) throw new ValidationError('That drop position is no longer valid');
     const before = (t.parentId === to.parentId ? this.siblings(t) : []).map(s => s.id);
@@ -242,6 +242,21 @@ export class Tally {
 
   // ───────────── internals ─────────────
   private siblings(t: Task): Task[] { return t.parentId ? this.ws.childTasks(t.parentId) : this.ws.rootTasks(t.projectId); }
+
+  /**
+   * Two devices that insert at the same spot while offline compute the same ordering key, and no key exists "between"
+   * two equal keys. If any siblings share a key, give every sibling a fresh evenly spaced key (same order) first.
+   * Saved and synced like any edit, but it is not an undo step: it changes no order and no content.
+   */
+  private tidy(sibs: Task[]): Task[] {
+    if (!sibs.some((s, i) => i > 0 && s.position === sibs[i - 1]!.position)) return sibs;
+    const keys = positionsBetween(null, null, sibs.length), now = this.o.now();
+    const merged: Mutation = { projects: [], tasks: [], reopened: [] };
+    sibs.forEach((s, i) => { const m = this.ws.moveTask(s.id, { parentId: s.parentId, position: keys[i]! }, now); merged.tasks.push(...m.tasks); });
+    this.absorb(merged, 'Re-key siblings', undefined, false);
+    const first = sibs[0]!;
+    return first.parentId ? this.ws.childTasks(first.parentId) : this.ws.rootTasks(first.projectId);
+  }
 
   private commit(label: string, fn: (ws: Workspace) => Mutation, key?: string): Mutation {
     const m = fn(this.ws);                  // throws before anything changes if the command is illegal

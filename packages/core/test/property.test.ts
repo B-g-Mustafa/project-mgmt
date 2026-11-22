@@ -47,7 +47,8 @@ describe('property: incremental counters always equal a full recompute', () => {
                 const before = siblings[Math.min(o.pos, siblings.length) - 1]?.position ?? null;
                 const after = siblings[Math.min(o.pos, siblings.length)]?.position ?? null;
                 const t = mkTask(`n${++n}`, project, parent?.id ?? null, o.done);
-                t.position = positionBetween(before, after);
+                // earlier random moves deliberately create tied keys; no key exists between equal keys, so append instead
+                t.position = before !== null && after !== null && before >= after ? positionBetween(before, null) : positionBetween(before, after);
                 ws.addTask(t, NOW);
                 break;
               }

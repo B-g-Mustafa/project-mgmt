@@ -396,3 +396,89 @@ describe('project status', () => {
     expect(counts(tally, p.id)).toEqual({ done: 1, total: 1 });
   });
 });
+
+describe('sibling ordering-key collisions (two devices inserted at the same spot while offline)', () => {
+  const NOW = '2026-12-01T00:00:00.000Z';
+  const ent = (id: string, parentId: string | null = null, position = 'a0') => ({ id, projectId: 'p', parentId, position, title: id, shortDescription: '', description: '', done: false, completedAt: null, dueDate: null, priority: 0 as const, tags: [], collapsed: false, createdAt: NOW, updatedAt: NOW, deletedAt: null });
+  /** a, b, c, d all share the key "a0"; ids break the tie, so they display in this order */
+  async function tied() {
+    const store = new MemoryStore();
+    await store.applyRemote([{ id: 'p', parentId: null, position: 'a0', name: 'P', shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null }], ['a', 'b', 'c', 'd'].map(i => ent(i)));
+    const m = await make({ store });
+    return { ...m, store };
+  }
+  const positions = (t: Tally) => t.workspace.rootTasks('p').map(x => x.position);
+  const distinct = (t: Tally) => new Set(positions(t)).size === positions(t).length;
+
+  it('inserting between tied siblings works and keeps their order', async () => {
+    const { tally } = await tied();
+    expect(titles(tally, 'p')).toEqual(['a', 'b', 'c', 'd']);
+    const mid = tally.workspace.rootTasks('p')[1]!;
+    tally.addTask({ projectId: 'p', afterId: mid.id, title: 'new' });
+    expect(titles(tally, 'p')).toEqual(['a', 'b', 'new', 'c', 'd']);
+    expect(distinct(tally)).toBe(true);
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('move, outdent and drag-style moves work among tied siblings', async () => {
+    const { tally } = await tied();
+    const id = (t: string) => tally.workspace.allTasks().find(x => x.title === t)!.id;
+    expect(tally.move(id('c'), -1)).toBe(true);
+    expect(titles(tally, 'p')).toEqual(['a', 'c', 'b', 'd']);
+    expect(tally.moveTaskTo(id('d'), { parentId: null, afterId: id('a') })).toBe(true);
+    expect(titles(tally, 'p')).toEqual(['a', 'd', 'c', 'b']);
+    tally.indent(id('c')); tally.indent(id('b'));                                     // d > c, b
+    expect(tally.outdent(id('b'))).toBe(true);
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('inserting at the top between nothing and a tied sibling needs no re-keying surprises', async () => {
+    const { tally } = await tied();
+    tally.addTask({ projectId: 'p', afterId: null, title: 'first' });
+    expect(titles(tally, 'p')).toEqual(['first', 'a', 'b', 'c', 'd']);
+  });
+
+  it('the re-key is saved, is not an undo step, and undo only removes the new task', async () => {
+    const { tally, store } = await tied();
+    tally.addTask({ projectId: 'p', afterId: tally.workspace.rootTasks('p')[0]!.id, title: 'new' });
+    await tally.flush();
+    expect(tally.undoLabel()).toBe('Add task');
+    expect(new Set((await store.loadAll()).tasks.filter(t => !t.deletedAt).map(t => t.position)).size).toBe(5);
+    tally.undo();
+    expect(titles(tally, 'p')).toEqual(['a', 'b', 'c', 'd']);
+    expect(tally.canUndo()).toBe(false);                                              // nothing else to undo: the re-key left no history
+    expect(tally.workspace.verify()).toEqual([]);
+  });
+
+  it('untied siblings are never touched', async () => {
+    const { tally, store } = await make().then(m => ({ ...m, store: m.store }));
+    const p = tally.createProject({ name: 'P' });
+    const a = tally.addTask({ projectId: p.id, title: 'a' }); tally.addTask({ projectId: p.id, title: 'b' });
+    await tally.flush();
+    const before = (await store.getTasks([a.id]))[0]!.updatedAt;
+    tally.addTask({ projectId: p.id, afterId: a.id, title: 'between' });
+    await tally.flush();
+    expect((await store.getTasks([a.id]))[0]!.updatedAt).toBe(before);
+  });
+
+  it('random commands over a fully tied list never throw anything but a validation error', async () => {
+    const fc = await import('fast-check');
+    await fc.assert(fc.asyncProperty(fc.array(fc.record({ k: fc.constantFrom('add', 'move', 'indent', 'outdent', 'moveTo', 'toggle', 'undo'), a: fc.nat(30), b: fc.nat(30), dir: fc.boolean() }), { minLength: 1, maxLength: 40 }), async ops => {
+      const { tally } = await tied();
+      for (const o of ops) {
+        const ts = tally.workspace.allTasks();
+        const pick = (n: number) => ts[n % ts.length]!;
+        try {
+          if (o.k === 'add') tally.addTask({ projectId: 'p', parentId: o.dir ? pick(o.b).id : null, afterId: o.a % 3 === 0 ? null : pick(o.a).id === pick(o.b).id ? undefined : undefined, title: 'n' });
+          else if (o.k === 'move') tally.move(pick(o.a).id, o.dir ? -1 : 1);
+          else if (o.k === 'indent') tally.indent(pick(o.a).id);
+          else if (o.k === 'outdent') tally.outdent(pick(o.a).id);
+          else if (o.k === 'moveTo') { const t = pick(o.b); tally.moveTaskTo(pick(o.a).id, { parentId: o.dir ? t.id : t.parentId }); }
+          else if (o.k === 'toggle') tally.toggle(pick(o.a).id);
+          else tally.undo();
+        } catch (e) { if (!(e instanceof ValidationError) && !/own subtree|levels deep|not found|unknown/.test((e as Error).message)) throw e; }
+        expect(tally.workspace.verify()).toEqual([]);
+      }
+    }), { numRuns: 60 });
+  });
+});
