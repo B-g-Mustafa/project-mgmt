@@ -13,6 +13,10 @@ export interface TallyOptions {
   now?: () => string;
   newId?: () => string;
   onPersistError?: (e: unknown) => void;
+  /** how long to wait before retrying a save that failed (default 3000 ms) */
+  retryMs?: number;
+  /** called after an edit has been written to the store (the sync controller uses it to schedule an upload) */
+  onSaved?: () => void;
   /** consecutive edits with the same coalesce key within this many ms merge into one undo step */
   coalesceMs?: number;
 }
@@ -36,6 +40,10 @@ export class Tally {
   private undoStack: Entry[] = [];
   private redoStack: Entry[] = [];
   private queue: Promise<void> = Promise.resolve();
+  /** edits not yet written to the store, oldest first. Kept (and retried) if a save fails, so a hiccup never loses work. */
+  private unsaved: Mutation[] = [];
+  private failing = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly o: Required<Pick<TallyOptions, 'now' | 'newId' | 'coalesceMs'>> & TallyOptions;
 
   private constructor(o: TallyOptions, ws: Workspace) {
@@ -300,8 +308,34 @@ export class Tally {
 
   private persist(m: Mutation): void {
     if (!m.projects.length && !m.tasks.length) return;
-    const record = this.o.record ?? (async (x: Mutation) => { await this.o.store.commit(x.projects, x.tasks); });
-    this.queue = this.queue.then(() => record(m)).catch(e => { this.o.onPersistError?.(e); });
+    this.unsaved.push(m);
+    this.drain();
+  }
+
+  /** Write unsaved edits in order. On failure stop, keep them, tell the app once, and try again shortly. */
+  private drain(): void {
+    this.queue = this.queue.then(async () => {
+      const record = this.o.record ?? (async (x: Mutation) => { await this.o.store.commit(x.projects, x.tasks); });
+      while (this.unsaved.length) {
+        try { await record(this.unsaved[0]!); }
+        catch (e) {
+          if (!this.failing) { this.failing = true; this.o.onPersistError?.(e); }   // once per streak, not every retry
+          if (!this.retryTimer) this.retryTimer = setTimeout(() => { this.retryTimer = null; this.drain(); }, this.o.retryMs ?? 3000);
+          return;
+        }
+        this.unsaved.shift(); this.failing = false;
+        this.o.onSaved?.();
+      }
+    });
+  }
+  /** True while some edit is not yet safely written (the app asks the browser to warn before closing the tab). */
+  hasUnsaved(): boolean { return this.unsaved.length > 0; }
+
+  /** Everything, as one backup file: every top-level project with its subprojects and tasks, paused and archived included. */
+  exportAll(): string {
+    const ids = this.ws.subprojects(null).map(p => p.id);
+    if (!ids.length) throw new ValidationError('There is nothing to back up yet');      // an empty file would not import again
+    return JSON.stringify(exportProjects(this.ws, ids), null, 2);
   }
 
   private text(v: string, max: number, what: string, required = false): string {

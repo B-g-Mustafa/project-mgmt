@@ -482,3 +482,70 @@ describe('sibling ordering-key collisions (two devices inserted at the same spot
     }), { numRuns: 60 });
   });
 });
+
+describe('a failed save is kept and retried, never dropped', () => {
+  it('keeps unsaved edits in order, reports once per streak, and writes everything when the store recovers', async () => {
+    const store = new MemoryStore(); const errors: string[] = [];
+    let broken = true; const saved: string[] = [];
+    const tally = await Tally.open({ store, retryMs: 20, onPersistError: e => errors.push((e as Error).message), record: async m => { if (broken) throw new Error('disk full'); saved.push(...m.projects.map(p => 'p:' + p.name), ...m.tasks.map(t => 't:' + t.title)); await store.commit(m.projects, m.tasks); } });
+    const p = tally.createProject({ name: 'P' });
+    tally.addTask({ projectId: p.id, title: 'one' }); tally.addTask({ projectId: p.id, title: 'two' });
+    await tally.flush();
+    expect(tally.hasUnsaved()).toBe(true);
+    expect(errors).toEqual(['disk full']);                               // once, not once per edit or per retry
+    await new Promise(r => setTimeout(r, 70));                           // several retries, all failing
+    expect(errors).toHaveLength(1);
+    broken = false;
+    await new Promise(r => setTimeout(r, 60)); await tally.flush();
+    expect(tally.hasUnsaved()).toBe(false);
+    expect(saved).toEqual(['p:P', 't:one', 't:two']);                    // nothing lost, original order
+    expect((await store.loadAll()).tasks.map(t => t.title).sort()).toEqual(['one', 'two']);
+  });
+
+  it('a later edit also flushes the earlier unsaved ones first, and a new failure streak reports again', async () => {
+    const store = new MemoryStore(); const errors: string[] = []; let broken = true;
+    const tally = await Tally.open({ store, retryMs: 10_000, onPersistError: e => errors.push((e as Error).message), record: async m => { if (broken) throw new Error('boom'); await store.commit(m.projects, m.tasks); } });
+    tally.createProject({ name: 'A' }); await tally.flush();
+    broken = false;
+    tally.createProject({ name: 'B' }); await tally.flush();             // this drain writes A then B
+    expect((await store.loadAll()).projects.map(p => p.name).sort()).toEqual(['A', 'B']);
+    broken = true; tally.createProject({ name: 'C' }); await tally.flush();
+    expect(errors).toEqual(['boom', 'boom']);
+  });
+
+  it('onSaved fires only for edits that really reached the store', async () => {
+    const store = new MemoryStore(); let saved = 0, broken = true;
+    const tally = await Tally.open({ store, retryMs: 10_000, onSaved: () => { saved++; }, record: async m => { if (broken) throw new Error('x'); await store.commit(m.projects, m.tasks); } });
+    tally.createProject({ name: 'A' }); await tally.flush();
+    expect(saved).toBe(0);
+    broken = false; tally.createProject({ name: 'B' }); await tally.flush();
+    expect(saved).toBe(2);
+  });
+});
+
+describe('backup of everything', () => {
+  it('exports every project including nested, paused and archived ones, and restores into a fresh app', async () => {
+    const { tally } = await make();
+    const a = tally.createProject({ name: 'A', shortDescription: 'first' }); const b = tally.createProject({ name: 'B', parentId: a.id });
+    const c = tally.createProject({ name: 'C' });
+    const g = tally.addTask({ projectId: a.id, title: 'group', tags: ['x'], priority: 2, dueDate: '2027-01-01', description: 'details' });
+    const leaf = tally.addTask({ projectId: a.id, parentId: g.id, title: 'leaf' }); tally.toggle(leaf.id);
+    tally.addTask({ projectId: b.id, title: 'in B' });
+    tally.updateProject(c.id, { status: 'archived' });
+    const file = tally.exportAll();
+    const { tally: fresh } = await make();
+    const r = fresh.importJson(file);
+    expect(r.ok).toBe(true);
+    expect(r.warnings).toEqual([]);
+    expect(fresh.projectList().map(x => [x.project.name, x.depth, x.project.status])).toEqual([['A', 0, 'active'], ['B', 1, 'active'], ['C', 0, 'archived']]);
+    expect(fresh.workspace.projectCounts(fresh.projectList()[0]!.project.id)).toEqual({ done: 1, total: 2 });
+    const task = fresh.workspace.allTasks().find(t => t.title === 'group')!;
+    expect(task).toMatchObject({ tags: ['x'], priority: 2, dueDate: '2027-01-01', description: 'details' });
+    expect(fresh.exportAll().replace(/"(id|createdAt|completedAt)": "[^"]*",?\s*/g, '')).toBe(file.replace(/"(id|createdAt|completedAt)": "[^"]*",?\s*/g, ''));   // identical apart from ids and times
+  });
+
+  it('refuses to make an empty backup that could not be imported', async () => {
+    const { tally } = await make();
+    expect(() => tally.exportAll()).toThrow(/nothing to back up/);
+  });
+});
