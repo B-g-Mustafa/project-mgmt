@@ -1,6 +1,6 @@
 import type { ProjectRow, TaskRow } from '@tally/core';
 import { MemoryStore } from './memory';
-import { SyncError, type Scheduler, type SyncRemote } from './types';
+import { AuthError, SyncError, type AuthProvider, type AuthSession, type Scheduler, type SyncRemote } from './types';
 
 export { MemoryStore };
 
@@ -82,4 +82,30 @@ export class ManualScheduler implements Scheduler {
     }
     this.now = end;
   }
+}
+
+/** An AuthProvider that signs in with codes you choose, for tests. `sent` records emailed codes. */
+export class FakeAuth implements AuthProvider {
+  session: AuthSession | null = null;
+  readonly sent: Array<{ email: string; code: string }> = [];
+  online = true;
+  private listeners = new Set<(s: AuthSession | null) => void>();
+  private n = 0;
+  constructor(private readonly ids: Record<string, string> = {}) {}
+  async getSession() { return this.session; }
+  onChange(cb: (s: AuthSession | null) => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
+  async sendCode(email: string) {
+    if (!this.online) throw new AuthError('network', 'offline');
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new AuthError('other', 'Enter a valid email address.');
+    this.sent.push({ email, code: String(100000 + ++this.n) });
+  }
+  async verifyCode(email: string, code: string) {
+    const hit = [...this.sent].reverse().find(x => x.email === email);
+    if (!hit || hit.code !== code.trim()) throw new AuthError('invalid-code', 'That code is wrong or has expired. Request a new one.');
+    const s = { userId: this.ids[email] ?? `user-${email}`, email };
+    this.set(s); return s;
+  }
+  async signOut() { this.set(null); }
+  /** change the session as the backend would (sign in elsewhere, token refresh, expiry) */
+  set(s: AuthSession | null) { this.session = s; for (const l of this.listeners) l(s); }
 }

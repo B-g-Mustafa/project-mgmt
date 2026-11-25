@@ -84,3 +84,29 @@ export interface SyncOptions {
 }
 
 export type { Mutation };
+
+// ───────────── sign-in ─────────────
+/** Who is signed in. Backends are free to put more in their own session; the app only needs these two. */
+export interface AuthSession { userId: string; email: string | null }
+
+export type AuthErrorKind = 'invalid-code' | 'rate-limit' | 'network' | 'disabled' | 'other';
+export class AuthError extends Error {
+  constructor(public readonly kind: AuthErrorKind, message: string) { super(message); this.name = 'AuthError'; }
+}
+
+/**
+ * Passwordless sign-in by emailed code. The second half of a backend, next to SyncRemote.
+ * Supabase is one implementation; to use another service, implement SyncRemote and AuthProvider and register it
+ * (see docs/06-sync-and-ios.md, "Using a different backend").
+ */
+export interface AuthProvider {
+  getSession(): Promise<AuthSession | null>;
+  /** Called when the user signs in, signs out, or the session is refreshed. Returns an unsubscribe function. */
+  onChange(cb: (s: AuthSession | null) => void): () => void;
+  /** Email a one-time code (the email may also contain a sign-in link). */
+  sendCode(email: string): Promise<void>;
+  verifyCode(email: string, code: string): Promise<AuthSession>;
+  signOut(): Promise<void>;
+}
+
+export interface SyncBackend { remote: SyncRemote; auth: AuthProvider }

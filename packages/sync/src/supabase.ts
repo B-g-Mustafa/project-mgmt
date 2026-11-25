@@ -1,5 +1,5 @@
 import type { ProjectRow, TaskRow } from '@tally/core';
-import { SyncError, type SyncRemote } from './types';
+import { AuthError, SyncError, type AuthProvider, type AuthSession, type SyncRemote } from './types';
 
 /**
  * The few parts of supabase-js this adapter uses, described structurally so the sync package does not depend on it.
@@ -60,5 +60,54 @@ export class SupabaseRemote implements SyncRemote {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, onChange)
       .subscribe();
     return () => { void this.client.removeChannel(ch); };
+  }
+}
+
+// ───────────── sign-in ─────────────
+/** The few parts of supabase-js `client.auth` that SupabaseAuth uses. */
+export interface SupabaseAuthLike {
+  getSession(): Promise<{ data: { session: { user: { id: string; email?: string | null } } | null } }>;
+  onAuthStateChange(cb: (event: string, session: { user: { id: string; email?: string | null } } | null) => void): { data: { subscription: { unsubscribe(): void } } };
+  signInWithOtp(args: { email: string; options?: { emailRedirectTo?: string; shouldCreateUser?: boolean } }): Promise<{ error: { message: string; status?: number; code?: string } | null }>;
+  verifyOtp(args: { email: string; token: string; type: 'email' }): Promise<{ data: { session: { user: { id: string; email?: string | null } } | null }; error: { message: string; status?: number; code?: string } | null }>;
+  signOut(): Promise<{ error: { message: string } | null }>;
+}
+
+/** Turn a Supabase auth failure into something the UI can explain in plain words. */
+export function toAuthError(e: unknown): AuthError {
+  if (e instanceof AuthError) return e;
+  const err = (e ?? {}) as { message?: string; status?: number; code?: string };
+  const msg = String(err.message ?? e ?? 'Sign-in failed'), code = err.code ?? '';
+  if (e instanceof TypeError || /failed to fetch|network|load failed/i.test(msg)) return new AuthError('network', 'Could not reach the server. Check your connection.');
+  if (err.status === 429 || code === 'over_email_send_rate_limit' || /rate limit|too many/i.test(msg)) return new AuthError('rate-limit', 'Too many sign-in emails were requested. Wait a few minutes and try again.');
+  // a bad email ADDRESS is not a bad code: keep the server's own wording so the user can fix the address
+  if (code === 'email_address_invalid' || code === 'validation_failed' || /email address/i.test(msg)) return new AuthError('other', msg);
+  if (code === 'otp_expired' || /expired|invalid/i.test(msg)) return new AuthError('invalid-code', 'That code is wrong or has expired. Request a new one.');
+  if (code === 'signup_disabled' || code === 'otp_disabled' || /signups? not allowed|disabled/i.test(msg)) return new AuthError('disabled', 'This server does not allow signing in with email codes.');
+  return new AuthError('other', msg);
+}
+
+export class SupabaseAuth implements AuthProvider {
+  constructor(private readonly auth: SupabaseAuthLike, private readonly redirectTo?: string) {}
+  private static map(s: { user: { id: string; email?: string | null } } | null): AuthSession | null { return s ? { userId: s.user.id, email: s.user.email ?? null } : null; }
+  async getSession() { return SupabaseAuth.map((await this.auth.getSession()).data.session); }
+  onChange(cb: (s: AuthSession | null) => void) {
+    const { data } = this.auth.onAuthStateChange((_event, session) => cb(SupabaseAuth.map(session)));
+    return () => data.subscription.unsubscribe();
+  }
+  async sendCode(email: string) {
+    let res; try { res = await this.auth.signInWithOtp({ email, options: { emailRedirectTo: this.redirectTo, shouldCreateUser: true } }); } catch (e) { throw toAuthError(e); }
+    if (res.error) throw toAuthError(res.error);
+  }
+  async verifyCode(email: string, code: string) {
+    let res; try { res = await this.auth.verifyOtp({ email, token: code.trim(), type: 'email' }); } catch (e) { throw toAuthError(e); }
+    if (res.error) throw toAuthError(res.error);
+    const s = SupabaseAuth.map(res.data.session);
+    if (!s) throw new AuthError('invalid-code', 'That code is wrong or has expired. Request a new one.');
+    return s;
+  }
+  async signOut() {
+    let res; try { res = await this.auth.signOut(); } catch (e) { throw toAuthError(e); }
+    if (res.error && !/session missing/i.test(res.error.message)) throw toAuthError(res.error);        // already signed out is fine
   }
 }
