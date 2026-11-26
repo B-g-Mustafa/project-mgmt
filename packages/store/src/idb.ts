@@ -3,6 +3,19 @@ import type { LocalStore, RowKey, Table } from '@tally/sync';
 
 interface OutboxEntry<R> { id: string; seq: number; row: R }
 
+export type Migration = (db: IDBDatabase, tx: IDBTransaction) => void;
+/** Schema history, oldest first. The database version is the length of this list: NEVER edit an entry, only append. */
+export const MIGRATIONS: readonly Migration[] = [
+  db => {
+    db.createObjectStore('projects', { keyPath: 'id' });
+    db.createObjectStore('tasks', { keyPath: 'id' });
+    db.createObjectStore('outbox_projects', { keyPath: 'id' }).createIndex('seq', 'seq');
+    db.createObjectStore('outbox_tasks', { keyPath: 'id' }).createIndex('seq', 'seq');
+    db.createObjectStore('rejected', { autoIncrement: true });
+    db.createObjectStore('meta', { keyPath: 'key' });
+  },
+];
+
 const req = <T>(r: IDBRequest<T>): Promise<T> => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
 /**
@@ -12,27 +25,37 @@ const req = <T>(r: IDBRequest<T>): Promise<T> => new Promise((res, rej) => { r.o
  */
 export class IndexedDbStore implements LocalStore {
   private seq = Date.now() * 1000;
-  private constructor(private readonly db: IDBDatabase) {}
+  private constructor(private readonly db: IDBDatabase) {
+    // Another tab (or a newer copy of the app) wants to upgrade the schema: get out of its way instead of blocking it forever.
+    // Later calls then say what happened, and the app keeps the unsaved edits in memory and retries (see Tally.persist).
+    db.onversionchange = () => { this.stale = true; db.close(); };
+  }
+  private stale = false;
 
-  static async open(name = 'tally', factory: IDBFactory = indexedDB): Promise<IndexedDbStore> {
-    const open = factory.open(name, 1);
-    open.onupgradeneeded = () => {
-      const db = open.result;
-      db.createObjectStore('projects', { keyPath: 'id' });
-      db.createObjectStore('tasks', { keyPath: 'id' });
-      db.createObjectStore('outbox_projects', { keyPath: 'id' }).createIndex('seq', 'seq');
-      db.createObjectStore('outbox_tasks', { keyPath: 'id' }).createIndex('seq', 'seq');
-      db.createObjectStore('rejected', { autoIncrement: true });
-      db.createObjectStore('meta', { keyPath: 'key' });
-    };
-    return new IndexedDbStore(await req(open));
+  /**
+   * Open (creating or upgrading) the database. Upgrades run `migrations[oldVersion..]` in order inside the browser's
+   * upgrade transaction, so a migration that throws leaves the database exactly as it was.
+   */
+  static async open(name = 'tally', factory: IDBFactory = indexedDB, migrations: readonly Migration[] = MIGRATIONS): Promise<IndexedDbStore> {
+    const open = factory.open(name, migrations.length);
+    open.onupgradeneeded = e => { for (let v = e.oldVersion; v < migrations.length; v++) migrations[v]!(open.result, open.transaction!); };
+    try { return new IndexedDbStore(await req(open)); }
+    catch (e) {
+      if ((e as DOMException)?.name === 'VersionError') throw new Error('The data on this device was written by a newer version of Tally. Reload the page to get the newest version.');
+      throw e;
+    }
   }
 
   close(): void { this.db.close(); }
 
   private run<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTransaction) => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const t = this.db.transaction(stores, mode);
+      let t: IDBTransaction;
+      try { t = this.db.transaction(stores, mode); }
+      catch (e) {
+        reject(this.stale || (e as DOMException)?.name === 'InvalidStateError' ? new Error('Tally was updated in another tab. Reload this page to continue.') : e);
+        return;
+      }
       let result: T;
       t.oncomplete = () => resolve(result);
       t.onerror = () => reject(t.error);
