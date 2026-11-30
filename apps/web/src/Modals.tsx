@@ -4,6 +4,7 @@ import { exportProject, gotoTask, redo, safe, undo } from './actions';
 import { useTally } from './context';
 import { pct } from './format';
 import { Icon } from './icons';
+import { AccountDialog } from './Account';
 import { openProject, setSidebar, setTheme, toast, ui, useUI, type Modal } from './ui';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -32,7 +33,7 @@ function useModalFocus(ref: React.RefObject<HTMLElement>) {
 
 const COLORS = ['#257de0', '#00b894', '#f47230', '#6a4ce2', '#ee7fac'];
 
-function Frame({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
+export function Frame({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref);
   return (
@@ -44,7 +45,7 @@ function Frame({ title, onClose, children, wide, footer }: { title: string; onCl
     </div>
   );
 }
-const close = () => ui.set({ modal: null });
+export const close = () => ui.set({ modal: null });
 
 function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | null }) {
   const tally = useTally();
@@ -159,7 +160,7 @@ function Palette() {
   const ws = tally.workspace;
   const items = useMemo(() => {
     const ql = q.trim().toLowerCase(), ok = (s: string) => !ql || s.toLowerCase().includes(ql), out: Item[] = [];
-    const cmds: Array<[string, string, () => void]> = [['New project…', '⌘N', () => ui.set({ modal: { kind: 'new', parentId: null } })], ['Toggle sidebar', '⌘\\', () => setSidebar(!sidebar)], ['Import JSON…', '⌘⇧I', () => ui.set({ modal: { kind: 'import', text: '' } })], ['Keyboard shortcuts', '?', () => ui.set({ modal: { kind: 'shortcuts' } })], ['Toggle light / dark theme', '', () => setTheme(theme === 'dark' ? 'light' : 'dark')], ['Undo', '⌘Z', () => undo(tally)], ['Redo', '⌘⇧Z', () => redo(tally)]];
+    const cmds: Array<[string, string, () => void]> = [['New project…', '⌘N', () => ui.set({ modal: { kind: 'new', parentId: null } })], ['Toggle sidebar', '⌘\\', () => setSidebar(!sidebar)], ['Account & sync…', '', () => ui.set({ modal: { kind: 'account' } })], ['Import JSON…', '⌘⇧I', () => ui.set({ modal: { kind: 'import', text: '' } })], ['Keyboard shortcuts', '?', () => ui.set({ modal: { kind: 'shortcuts' } })], ['Toggle light / dark theme', '', () => setTheme(theme === 'dark' ? 'light' : 'dark')], ['Undo', '⌘Z', () => undo(tally)], ['Redo', '⌘⇧Z', () => redo(tally)]];
     cmds.push([showArchived ? 'Hide archived projects' : 'Show archived projects', '', () => ui.set({ showArchived: !showArchived })]);
     if (projectId && ws.getProject(projectId)) cmds.unshift(['New subproject in this project…', '', () => ui.set({ modal: { kind: 'new', parentId: projectId } })], ['Show dashboard', '⌘2', () => ui.set({ view: 'dashboard' })], ['Show outline', '⌘1', () => ui.set({ view: 'outline' })], ['Export this project as JSON', '⌘⇧E', () => exportProject(tally, projectId)]);
     for (const [text, key, run] of cmds) if (ok(text)) out.push({ group: 'Commands', text, key, run });
@@ -196,6 +197,7 @@ export function Overlays() {
   if (modal.kind === 'new') return <ProjectForm key="new" parentId={modal.parentId} />;
   if (modal.kind === 'edit') { const p = tally.workspace.getProject(modal.id); return p ? <ProjectForm key={modal.id} edit={p} parentId={null} /> : null; }
   if (modal.kind === 'import') return <ImportDialog initial={modal.text} />;
+  if (modal.kind === 'account') return <AccountDialog />;
   if (modal.kind === 'shortcuts') return <Shortcuts />;
   return <Palette />;
 }

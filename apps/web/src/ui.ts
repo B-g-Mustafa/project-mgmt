@@ -8,7 +8,8 @@ export type Modal =
   | { kind: 'import'; text: string }
   | { kind: 'palette' }
   | { kind: 'shortcuts' }
-  | { kind: 'edit'; id: string };
+  | { kind: 'edit'; id: string }
+  | { kind: 'account' };
 export interface Toast { id: number; msg: string; undo: boolean }
 export interface UIState {
   view: 'home' | 'outline' | 'dashboard';

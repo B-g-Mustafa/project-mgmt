@@ -2,6 +2,7 @@ import { useTally } from './context';
 import { exportProject } from './actions';
 import { pct } from './format';
 import { Icon } from './icons';
+import { SyncPill } from './Account';
 import { goHome, openProject, setSidebar, setTheme, ui, useUI } from './ui';
 
 export function Sidebar() {
@@ -32,6 +33,7 @@ export function Sidebar() {
         {archivedCount > 0 && <button className="nav" style={{ color: 'var(--ink-2)', fontSize: 13 }} onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archivedCount} archived</button>}
       </div>
       <div className="sb-foot">
+        <button className="nav" onClick={() => ui.set({ modal: { kind: 'account' } })}><Icon name="cloud" />Account & sync</button>
         <button className="nav" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" />Import JSON…<span className="kbd">⌘⇧I</span></button>
         <button className="nav" onClick={() => ui.set({ modal: { kind: 'shortcuts' } })}><Icon name="keys" />Keyboard shortcuts<span className="kbd">?</span></button>
         <button className="nav" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? 'Light' : 'Dark'} theme</button>
@@ -51,7 +53,7 @@ export function Toolbar() {
   const project = projectId ? tally.workspace.getProject(projectId) : undefined;
   const search = <button className="searchpill" aria-label="Search or jump to" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" size={14} /><span className="txt">Search or jump to…</span><span className="kbd">⌘K</span></button>;
   if (view === 'home' || !project) return (
-    <div className="toolbar" role="region" aria-label="Toolbar"><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" />{search}
+    <div className="toolbar" role="region" aria-label="Toolbar"><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" /><SyncPill />{search}
       <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} /><span className="bt">Import JSON</span></button>
       <button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /><span className="bt">New project</span></button></div>
   );
@@ -67,7 +69,7 @@ export function Toolbar() {
         <button role="tab" aria-selected={view === 'outline'} onClick={() => ui.set({ view: 'outline' })}><Icon name="outline" size={14} />Outline</button>
         <button role="tab" aria-selected={view === 'dashboard'} onClick={() => ui.set({ view: 'dashboard' })}><Icon name="chart" size={14} />Dashboard</button>
       </div>
-      <span className="sp" />{search}
+      <span className="sp" /><SyncPill />{search}
       <button className="btn" onClick={() => exportProject(tally, project.id)}><Icon name="download" size={14} /><span className="bt">Export</span></button>
       {view === 'outline' && <button className="btn sq" aria-pressed={inspector} aria-label="Toggle inspector" title="Toggle inspector (⌘⌥I)" onClick={() => ui.set({ inspector: !inspector })}><Icon name="inspector" /></button>}
     </div>

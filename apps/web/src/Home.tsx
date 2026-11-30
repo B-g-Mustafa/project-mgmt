@@ -4,7 +4,9 @@ import { dayDiff } from '@tally/core';
 import { useTally } from './context';
 import { fmtY, pct, today } from './format';
 import { Icon, Ring } from './icons';
+import { backupDue, backupNow, daysSince, noteDataExists, readBackupState, snoozeBackup } from './backup';
 import { openProject, toast, ui, useUI } from './ui';
+import { useState } from 'react';
 import { sections } from '@tally/core';
 
 export function Home() {
@@ -23,6 +25,7 @@ export function Home() {
         <button className="btn" onClick={() => { const r = tally.importJson(sampleJson); if (r.ok) { openProject(r.rootProjectIds[0]!); toast('Loaded the sample project', true); } }}>Try a sample</button></div>
       <p style={{ fontSize: 12.5 }}>Tip: drop a .json file anywhere on this window.</p></div>
   );
+  noteDataExists(Date.now());
   let overdue = 0, week = 0;
   for (const p of tops.filter(p => p.status !== 'archived')) {
     overdue += metrics(ws, p.id, now).overdue.length;
@@ -32,6 +35,7 @@ export function Home() {
   const nsub = (id: string): number => ws.subprojects(id).reduce((n, s) => n + 1 + nsub(s.id), 0);
   return (
     <>
+      <BackupNudge />
       <div className="home-head"><h1>Projects</h1>
         <div className="hstats"><div className="stat"><b>{tops.filter(p => p.status === 'active').length}</b><span>Active projects</span></div><div className="stat"><b>{week}</b><span>Tasks done this week</span></div><div className="stat over"><b>{overdue}</b><span><Icon name="alert" size={13} />Overdue</span></div></div></div>
       {archived.length > 0 && <p><button className="btn ghost" onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived project{archived.length === 1 ? '' : 's'}</button></p>}
@@ -46,5 +50,23 @@ export function Home() {
         <button className="pcard new" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={22} /><b style={{ color: 'var(--ink)' }}>New project</b><span style={{ fontSize: 13 }}>or drop a JSON file to import</span></button>
       </div>
     </>
+  );
+}
+
+/** "It has been a while since your last backup." Dismissible for a week. */
+function BackupNudge() {
+  const tally = useTally();
+  const [, rerender] = useState(0);
+  const now = Date.now(), st = readBackupState();
+  if (!backupDue(st, now, tally.projectList().length > 0)) return null;
+  const d = daysSince(st, now);
+  return (
+    <div className="banner" role="status" style={{ maxWidth: 1100 }}>
+      {d === null ? 'You have not backed up your projects yet.' : `It has been ${d} days since your last backup.`}
+      <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        <button className="btn" onClick={() => { backupNow(tally); rerender(n => n + 1); }}>Back up now</button>
+        <button className="btn ghost" onClick={() => { snoozeBackup(Date.now()); rerender(n => n + 1); }}>Remind me in a week</button>
+      </span>
+    </div>
   );
 }

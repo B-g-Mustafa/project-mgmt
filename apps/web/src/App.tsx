@@ -28,11 +28,14 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => handleKeydown(e, tally);
     document.addEventListener('keydown', onKey);
+    // if a save is still failing, ask the browser to confirm before the tab closes (otherwise the change would be lost)
+    const warn = (e: BeforeUnloadEvent) => { if (tally.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
     // dropping a .json file anywhere opens the import dialog with it
     const over = (e: DragEvent) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); };
     const drop = (e: DragEvent) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); void f.text().then(text => ui.set({ modal: { kind: 'import', text } })); };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
-    return () => { document.removeEventListener('keydown', onKey); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('keydown', onKey); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, [tally]);
   // the open project can disappear (deleted, undone): fall back to Home
   useEffect(() => { if (projectId && !project) ui.set({ view: 'home', projectId: null, selectedId: null, focusId: null }); }, [projectId, project]);
