@@ -7,6 +7,11 @@
   ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:migrate": "node scripts/db/migrate.mjs",
+    "sync:doctor": "node scripts/db/doctor.mjs"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
   }
 }
