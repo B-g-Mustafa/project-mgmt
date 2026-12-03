@@ -3,7 +3,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { normIso, toTaskRow, type Project, type Task } from '@tally/core';
 import { MemoryStore, type LocalStore } from '@tally/sync';
 import { describe, expect, it } from 'vitest';
-import { IndexedDbStore } from '../src';
+import { IndexedDbStore, SqlLocalStore } from '../src';
+import { NodeSqliteDriver } from './helpers/node-sqlite';
 
 const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
 const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, projectId: 'p1', parentId: null, position: 'a0', title: id, shortDescription: '', description: '', done: false, completedAt: null, dueDate: null, priority: 0, tags: ['x'], collapsed: false, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
@@ -11,6 +12,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, projectId: 
 const impls: Array<[string, () => Promise<LocalStore>]> = [
   ['MemoryStore', async () => new MemoryStore()],
   ['IndexedDbStore', async () => IndexedDbStore.open(`t-${Math.random()}`, new IDBFactory())],
+  ['SqlLocalStore (SQLite)', async () => SqlLocalStore.open(new NodeSqliteDriver())],
 ];
 
 describe.each(impls)('LocalStore contract: %s', (_name, make) => {
