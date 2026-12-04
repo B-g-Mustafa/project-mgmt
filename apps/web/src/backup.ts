@@ -1,5 +1,6 @@
 import type { Tally } from '@tally/store';
 import { download, today } from './format';
+import { isNative } from './native';
 import { toast } from './ui';
 
 const DAY = 86_400_000;
@@ -27,7 +28,9 @@ export function backupDue(st: BackupState, now: number, hasData: boolean): boole
 export const daysSince = (st: BackupState, now: number): number | null => (st.last === null ? null : Math.floor((now - st.last) / DAY));
 
 /** Save a file with every project in it. */
-export function backupNow(tally: Tally): boolean {
-  try { download(`tally-backup-${today()}.json`, tally.exportAll()); markBackedUp(Date.now()); toast('Backup saved to your downloads'); return true; }
-  catch (e) { toast((e as Error).message); return false; }
+export async function backupNow(tally: Tally): Promise<boolean> {
+  try {
+    if (!(await download(`tally-backup-${today()}.json`, tally.exportAll()))) return false;      // cancelled in the save panel: not a backup
+    markBackedUp(Date.now()); toast(isNative() ? 'Backup saved' : 'Backup saved to your downloads'); return true;
+  } catch (e) { toast((e as Error).message); return false; }
 }

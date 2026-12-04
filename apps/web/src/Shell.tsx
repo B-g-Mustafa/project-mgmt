@@ -15,7 +15,7 @@ export function Sidebar() {
   const list = all.filter(({ project: p }) => showArchived || p.status !== 'archived' || p.id === current);
   return (
     <div className="sb-inner">
-      <div className="sb-top"><span className="brand"><i><Icon name="logo" size={14} /></i>Tally</span></div>
+      <div className="sb-top" data-tauri-drag-region><span className="brand"><i><Icon name="logo" size={14} /></i>Tally</span></div>
       <button className="nav" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" />Home</button>
       <button className="nav" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" />Search<span className="kbd">⌘K</span></button>
       <div className="sb-label">Projects<button aria-label="New project" title="New project (⌘N)" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /></button></div>
@@ -53,13 +53,13 @@ export function Toolbar() {
   const project = projectId ? tally.workspace.getProject(projectId) : undefined;
   const search = <button className="searchpill" aria-label="Search or jump to" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" size={14} /><span className="txt">Search or jump to…</span><span className="kbd">⌘K</span></button>;
   if (view === 'home' || !project) return (
-    <div className="toolbar" role="region" aria-label="Toolbar"><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" /><SyncPill />{search}
+    <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" /><SyncPill />{search}
       <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} /><span className="bt">Import JSON</span></button>
       <button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /><span className="bt">New project</span></button></div>
   );
   const path = tally.projectPath(project.id);
   return (
-    <div className="toolbar" role="region" aria-label="Toolbar">
+    <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region>
       <SidebarToggle />
       <div className="tb-title">
         {path.slice(0, -1).map(a => <span key={a.id} style={{ display: 'contents' }}><button className="tbcrumb" onClick={() => openProject(a.id, view)}>{a.name}</button><span className="sep" aria-hidden="true">›</span></span>)}

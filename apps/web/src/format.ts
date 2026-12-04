@@ -1,4 +1,5 @@
 import { dayDiff } from '@tally/core';
+import { isNative, saveTextFileNative } from './native';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmt = (iso: string): string => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
@@ -26,12 +27,14 @@ export function md(src: string): string {
   return out + (list ? '</ul>' : '');
 }
 
-/** Save text as a file (browsers) . */
-export function download(name: string, text: string): void {
+/** Save text as a file: the browser's download, or a native save panel in the Mac app. Resolves false if the user cancelled. */
+export async function download(name: string, text: string): Promise<boolean> {
+  if (isNative()) return saveTextFileNative(name, text);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return true;
 }
 export const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';

@@ -39,7 +39,7 @@ function YourData() {
       <h3 id="yd" style={{ margin: '0 0 6px', fontSize: 14 }}>Your data</h3>
       <p className="minfo" style={{ marginTop: 0 }}>{d === null ? 'You have not made a backup yet.' : d === 0 ? 'Last backup: today.' : `Last backup: ${d} day${d === 1 ? '' : 's'} ago.`} A backup is one file with every project; keep it somewhere safe. Syncing is not a backup: a deletion syncs too.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn" disabled={!has} onClick={() => { backupNow(tally); ui.set({ modal: { kind: 'account' } }); }}><Icon name="download" size={14} />Back up everything</button>
+        <button className="btn" disabled={!has} onClick={() => { void backupNow(tally).then(() => ui.set({ modal: { kind: 'account' } })); }}><Icon name="download" size={14} />Back up everything</button>
         <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Restore from a backup…</button>
       </div>
     </section>

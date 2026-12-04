@@ -1,3 +1,4 @@
+import { isNative } from '../native';
 import { SupabaseAuth, SupabaseRemote, type SyncBackend } from '@tally/sync';
 
 export type Env = Record<string, string | undefined>;
@@ -33,7 +34,8 @@ export const supabaseProvider: ProviderDef = {
     });
     return {
       remote: new SupabaseRemote(client as never),
-      auth: new SupabaseAuth(client.auth as never, typeof location === 'undefined' ? undefined : `${location.origin}${location.pathname}`),
+      // the Mac app has no web address an emailed link could return to, so it signs in with the code only
+      auth: new SupabaseAuth(client.auth as never, typeof location === 'undefined' || isNative() ? undefined : `${location.origin}${location.pathname}`),
     };
   },
 };

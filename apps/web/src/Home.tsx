@@ -64,7 +64,7 @@ function BackupNudge() {
     <div className="banner" role="status" style={{ maxWidth: 1100 }}>
       {d === null ? 'You have not backed up your projects yet.' : `It has been ${d} days since your last backup.`}
       <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-        <button className="btn" onClick={() => { backupNow(tally); rerender(n => n + 1); }}>Back up now</button>
+        <button className="btn" onClick={() => { void backupNow(tally).then(() => rerender(n => n + 1)); }}>Back up now</button>
         <button className="btn ghost" onClick={() => { snoozeBackup(Date.now()); rerender(n => n + 1); }}>Remind me in a week</button>
       </span>
     </div>

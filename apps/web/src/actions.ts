@@ -1,5 +1,6 @@
 import { dayDiff } from '@tally/core';
 import type { Tally } from '@tally/store';
+import { backupNow } from './backup';
 import { download, slug, today } from './format';
 import { openProject, toast, ui } from './ui';
 
@@ -32,10 +33,10 @@ export function removeTask(tally: Tally, id: string, rowsBefore: string[]): void
   toast(n > 0 ? `Deleted “${title}” and ${n} task${n === 1 ? '' : 's'} inside` : `Deleted “${title}”`, true);
 }
 
-export function exportProject(tally: Tally, id: string): void {
+export async function exportProject(tally: Tally, id: string): Promise<void> {
   const p = tally.workspace.getProject(id); if (!p) return;
-  download(`${slug(p.name)}.tally.json`, tally.exportProject(id));
-  toast(`Exported “${p.name}”`);
+  try { if (await download(`${slug(p.name)}.tally.json`, tally.exportProject(id))) toast(`Exported “${p.name}”`); }
+  catch (e) { toast(`Could not save the file: ${(e as Error).message}`); }
 }
 
 /** Jump to a task, revealing it (expanding its ancestors). */
@@ -78,4 +79,19 @@ export function dropTask(tally: Tally, dragId: string, targetId: string, zone: D
   const moved = safe(() => tally.moveTaskTo(dragId, to));
   if (moved && (zone === 'inside' || (to.parentId === target.id))) tally.setCollapsed(target.id, false);
   if (moved) ui.set({ selectedId: dragId });
+}
+
+/** A choice from the native menu bar (Mac app). The ids are the ones created in apps/mac/src-tauri/src/lib.rs. */
+export function runMenuCommand(tally: Tally, id: string): void {
+  const s = ui.get(), pid = s.projectId && tally.workspace.getProject(s.projectId) ? s.projectId : null;
+  switch (id) {
+    case 'new-project': ui.set({ modal: { kind: 'new', parentId: null } }); break;
+    case 'new-subproject': if (pid) ui.set({ modal: { kind: 'new', parentId: pid } }); break;
+    case 'import': ui.set({ modal: { kind: 'import', text: '' } }); break;
+    case 'export-project': if (pid) void exportProject(tally, pid); break;
+    case 'backup': void backupNow(tally); break;
+    case 'account': ui.set({ modal: { kind: 'account' } }); break;
+    case 'search': ui.set({ modal: { kind: 'palette' } }); break;
+    case 'shortcuts': ui.set({ modal: { kind: 'shortcuts' } }); break;
+  }
 }

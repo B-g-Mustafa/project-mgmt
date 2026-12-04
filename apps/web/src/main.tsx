@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { IndexedDbStore, SyncController, Tally } from '@tally/store';
 import { App } from './App';
+import { runMenuCommand } from './actions';
+import { isNative, onNativeMenu, openNativeStore } from './native';
 import { TallyProvider } from './context';
 import './styles.css';
 import { registerServiceWorker } from './pwa';
@@ -11,7 +13,9 @@ import { toast } from './ui';
 async function boot() {
   const root = document.getElementById('root')!;
   try {
-    const store = await IndexedDbStore.open();
+    const native = isNative();                                   // true only inside the Mac app (a Tauri window)
+    if (native) document.body.dataset.frame = 'mac';              // room for the traffic-light buttons (styles.css)
+    const store = native ? await openNativeStore() : await IndexedDbStore.open();
     let controller: SyncController | null = null;
     const tally = await Tally.open({ store, onPersistError: e => toast(`Could not save your last change: ${(e as Error).message}`), onSaved: () => controller?.noteLocalChange() });
     // sync is configured entirely from .env (see .env.example); with nothing set the app is local-only
@@ -23,11 +27,12 @@ async function boot() {
       } catch (e) { toast(`Sync could not start: ${(e as Error).message}`); }
     }
     if (import.meta.env.DEV) (window as unknown as { __tally: Tally; __sync: SyncController | null }).__tally = tally, (window as unknown as { __sync: SyncController | null }).__sync = controller;   // dev-only handles for the console
-    void navigator.storage?.persist?.();
-    if (import.meta.env.PROD) registerServiceWorker();
+    if (native) void onNativeMenu(id => runMenuCommand(tally, id)).catch(e => toast(`The menu is not connected: ${(e as Error).message}`));
+    else void navigator.storage?.persist?.();
+    if (import.meta.env.PROD && !native) registerServiceWorker();      // offline support comes from the app bundle itself in the Mac app
     createRoot(root).render(<SyncProvider value={{ config, controller }}><TallyProvider value={tally}><App /></TallyProvider></SyncProvider>);
   } catch (e) {
-    root.innerHTML = `<div style="padding:40px;font:15px system-ui;max-width:560px"><h2>Tally can't open its local database</h2><p>${String((e as Error).message).replace(/</g, '&lt;')}</p><p>Private browsing modes sometimes block IndexedDB. Try a normal window.</p></div>`;
+    root.innerHTML = `<div style="padding:40px;font:15px system-ui;max-width:560px"><h2>Tally can't open its local database</h2><p>${String((e as Error).message).replace(/</g, '&lt;')}</p><p>In a browser, private windows sometimes block local storage: try a normal window. In the Mac app, the data file may be damaged or from a newer version.</p></div>`;
   }
 }
 void boot();
