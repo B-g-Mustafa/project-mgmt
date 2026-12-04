@@ -1,0 +1,14 @@
+{
+  "name": "@tally/mac",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Mac app: a Tauri 2 shell around the web app, with the data in a SQLite file. Needs Rust to build; see README.md.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
