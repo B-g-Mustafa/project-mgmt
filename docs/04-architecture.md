@@ -46,14 +46,14 @@ project-mgmt/
 ├─ supabase/                 migrations (Postgres schema, RLS, LWW trigger) + setup README
 ├─ packages/
 │  ├─ core/            ✔ DONE  workspace.ts (engine), importer, exporter, order, ids, metrics, rows (sync mapping)
-│  ├─ store/           ✔ DONE  Tally app model (commands, undo/redo, write-behind saving) + IndexedDbStore. No zustand: a small subscribe/version model was enough
+│  ├─ store/           ✔ DONE  Tally app model (commands, undo/redo, write-behind saving with retry) + IndexedDbStore + SqlLocalStore + SyncController. No zustand: a small subscribe/version model was enough
 │  ├─ storage/               ProjectRepository interface + memory impl (tests)
-│  ├─ sync/            ✔ DONE  engine, LocalStore + SyncRemote contracts, MemoryStore, FakeRemote, SupabaseRemote
+│  ├─ sync/            ✔ DONE  engine, LocalStore + SyncRemote + AuthProvider contracts, MemoryStore, FakeRemote, SupabaseRemote, SupabaseAuth
 │  └─ ui/                    components, screens, shortcuts, theme tokens
 └─ apps/
    ├─ web/                   Vite app, IndexedDB repo, PWA manifest
-   ├─ mac/                   Tauri 2 (src-tauri/), SQLite repo, menus
-   └─ ios/                   SwiftUI, SwiftData store, supabase-swift, Swift port of the engine
+   ├─ mac/                   Tauri 2 (src-tauri/), SQLite via rusqlite, native menu (not yet compiled)
+   (ios/ is at the repository root)   SwiftUI, SQLite store, URLSession client, Swift port of the engine
 ```
 
 npm workspaces (pnpm isn't installed here; either works) + Vite. Library versions: latest stable at build time.
@@ -151,10 +151,10 @@ Same `packages/ui` runs inside the webview; the shell injects the SQLite reposit
 | M2 | **Web MVP** ✔ **done** | L | Home, outline editor (keyboard, mouse, ⌥-arrows), inspector, new project, subprojects, import/export, IndexedDB persistence, undo/redo, drag-and-drop, project re-parenting, windowed rows (10k tasks: open 39 ms, was 754 ms), plus the dashboard, ⌘K palette, themes and hideable sidebar pulled forward from M3/M4 |
 | M3 | **Dashboard** ✔ **done** | M | Six widgets, click-through to the outline or subproject, burn-up ranges (all / 30 / 7 days), keyboard-readable chart, paused and archived projects, 19 dashboard tests, metrics checked at 10,000 tasks (8 ms) |
 | M4 | **Polish** ✔ **done** | M | ⌘K palette, quick filters and search highlight, themes that follow the system, shortcut sheet, automated accessibility audit (axe-core on every screen and dialog) with fixes, focus trapping and restore, skip link, perf pass (10k tasks measured, windowed rows), installable PWA that opens offline (verified by stopping the server). Not done: manual screen-reader pass, cross-browser matrix |
-| M5 | **Mac app** | M | Tauri shell, native menus, SQLite repo, file association, signed + notarised build, updater |
-| M5b | **Sync** (`packages/sync`) ✔ **engine done** | M | Outbox, push, cursor pull with overlap, realtime, offline/unavailable/signed-out states, first-sign-in merge; 34 tests incl. two devices through the real migration. Still to do: the web and Mac `LocalStore` implementations and wiring into the apps |
-| M5c | **iOS app (minimal)** | M | Sign in, nested projects, task tree with ticking, task detail, dashboard, quick add, sync status. Swift engine passes `schema/fixtures/engine-cases.json` |
-| M6 | **Beta hardening** | S | Backup/restore, migration tests, crash-safety checks |
+| M5 | **Mac app** ◐ **written, not compiled** | M | Done and tested: `SqlLocalStore` on SQLite (same contract tests, real SQLite, sync through the real engine), the web-side bridge (driver, save panel, menu events). Written but **never compiled** (no Rust on the build machine): the Tauri shell in `apps/mac` (rusqlite commands, native menu, capabilities). Not done: signed + notarised build, updater, file association. See `apps/mac/README.md` |
+| M5b | **Sync** ✔ **done, not yet run against a live project** | M | Engine (`packages/sync`) and the app side: `SyncController` (sign-in, merge-or-replace choice before anything uploads, other-account guard), IndexedDB and SQLite stores, sign-in and status UI in the web app, Supabase email-code sign-in. `.env`-driven provider registry. `npm run db:migrate` and `npm run sync:doctor`. Blocked on: the migration has not been applied to the live project yet (needs the database password or a Supabase connector) |
+| M5c | **iOS app (minimal)** ◐ **logic done and tested; screens not run** | M | Swift port of the engine passes `engine-cases.json`, 720 order-key results and the timestamp cases generated from the TypeScript libraries; SQLite store; Supabase sign-in and REST over URLSession; sync engine; app model (81 tests). SwiftUI screens (sign in, projects, outline, dashboard, quick add, account) were **type-checked only**, never run: no Xcode here. See `ios/README.md` |
+| M6 | **Beta hardening** ✔ **done for the web app** | S | Back up everything / restore, 30-day backup reminder, failed saves kept in order and retried (and a warning before closing the tab while one is failing), IndexedDB and SQLite schema upgrades tested (open tabs step aside, newer data refused, failing migration leaves the data untouched), migration runner with per-file transactions |
 | later | Reminders, tags/filters views, board view, templates, iOS widget, per-field conflict resolution | | |
 
 M1 is deliberately first: the progress engine and JSON handling are the product's core and are fully testable with no UI.

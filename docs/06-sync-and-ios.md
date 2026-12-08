@@ -83,7 +83,7 @@ I can't create accounts for you, so these steps are yours. Details in [`supabase
 | Screen | What it does |
 |---|---|
 | Sign in | Email code (Sign in with Apple later) |
-| Projects | Nested list matching the sidebar: rings, `n/m`, expand and collapse |
+| Projects | Top-level projects (the web sidebar is flat too): rings and `n/m`. Subprojects are listed inside their project |
 | Project | Subprojects on top, then the task tree with disclosure arrows. Tap a box to tick; ticking a group ticks everything in it, with an Undo toast |
 | Task | Edit title, short and long description, due date, priority |
 | Dashboard | Ring, done / remaining / overdue / due soon, progress by section |
@@ -92,22 +92,27 @@ I can't create accounts for you, so these steps are yours. Details in [`supabase
 
 **Out of scope for v1:** drag to reorder, JSON import and export, burn-up chart, tags editing, widgets (a progress-ring widget is the obvious first follow-up).
 
-**Tech:** SwiftUI, a local SwiftData store (iOS 17+), the supabase-swift client. Supabase's docs say supabase-swift v3 needs Xcode 26 / Swift 6.2; check which version your Xcode supports and pin accordingly.
+**Tech (as built):** SwiftUI, iOS 17+, a SQLite store with the same schema as the Mac app, and Supabase sign-in and REST over `URLSession`. No third-party packages: that avoids tying the app to a particular supabase-swift and Xcode version. No live push from other devices yet (it syncs on launch, on foreground, after edits and on pull-to-refresh).
 
 **Shared behaviour:** the Swift app gets its own small port of the progress engine (counts, tick, cascade, move). It is **verified against the same fixtures as the TypeScript core**: `schema/fixtures/engine-cases.json` and `manifest.json`. If both languages reproduce those files, they agree.
 
 **Distribution:** run on your own iPhone from Xcode with a free Apple ID (limited provisioning), or TestFlight with a paid Apple Developer Program membership.
 
-## 8. What is built so far (M1)
+## 8. What is built so far
 
 | Piece | Status |
 |---|---|
-| `@tally/core`: types, engine, importer/exporter, row mapping, merge | ✔ done, 111 tests |
-| Supabase migration with RLS and last-writer-wins trigger | ✔ done, tested in Postgres (PGlite) |
-| Shared fixtures for other languages | ✔ `schema/fixtures/` |
-| `@tally/sync`: engine, store contract, Supabase adapter, fake remote | ✔ done, 34 tests (below) |
-| Web and Mac app shells | next |
-| iOS app | after sync |
+| `@tally/core`: types, engine, importer/exporter, row mapping, merge | ✔ done, 121 tests |
+| Supabase migration with RLS and last-writer-wins trigger | ✔ done, tested in Postgres (PGlite); **not yet applied to your live project** |
+| Shared fixtures for other languages | ✔ `schema/fixtures/` (engine cases, order keys, timestamps) |
+| `@tally/sync`: engine, contracts, Supabase REST + email-code adapters, fakes | ✔ done |
+| `@tally/store`: `SyncController`, IndexedDB and SQLite stores | ✔ done, 96 tests |
+| Web app: sign-in, sync status, merge/replace choice, backup and restore | ✔ done, 121 tests; run in a browser against the live project's public endpoints (reachable, CORS fine) but **no sign-in done** (that needs an email inbox) |
+| Mac app | ◐ storage and bridge tested; Rust shell written, **not compiled** (`apps/mac/README.md`) |
+| iOS app | ◐ engine, store, sync and app model tested (81 Swift tests); screens **type-checked only** (`ios/README.md`) |
+| Setup, `.env`, other backends | [`07-setup-and-backends.md`](07-setup-and-backends.md) |
+
+Same-account, several-devices behaviour was proved with simulated devices against a fake server and the real migration in Postgres. **No test has yet run against the live Supabase project**: that needs the migration applied and a real sign-in.
 
 ## 9. Using the sync package
 
@@ -126,7 +131,7 @@ await engine.resume();                                    // after the user sign
 
 **What the tests prove** (`packages/sync/test`): offline edits survive and upload later with backoff (2 s, 5 s, 15 s, 60 s, 5 min); an edit made while an upload or a pull is in flight is never lost or overwritten; several offline edits to one row upload once; a refused row is set aside instead of blocking the queue; signed-out stops retrying until `resume()`; after 30 days offline the cursor resets; realtime events trigger one debounced pull; and **two devices converge through the real migration** running in Postgres, including a stale offline write losing to a newer one, deletes, nested-project progress, a rejected row and a skewed clock. The engine tests were also mutation-checked: breaking the ack guard, the poison-row handling, newest-wins merging or the 30-day reset each makes tests fail.
 
-**What is not tested:** a live Supabase project (needs your account), real network behaviour such as a paused Free project (the adapter maps unknown failures to `unavailable`, which retries slowly and tells the user), and the web and Mac `LocalStore` implementations, which don't exist yet. The `SupabaseRemote` adapter is checked against a stub of supabase-js's query builder, not the library itself.
+**What is not tested:** a live Supabase project, and real network behaviour such as a paused Free project (the adapter maps unknown failures to `unavailable`, which retries slowly and tells the user). The `SupabaseRemote` adapter is checked against a stub of supabase-js's query builder, not the library itself. The web, Mac (SQLite) and iOS stores each pass the same contract tests.
 
 ## 10. Open questions
 
