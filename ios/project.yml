@@ -1,0 +1,40 @@
+# XcodeGen spec: `brew install xcodegen && npm run ios:config && cd ios && xcodegen` produces Tally.xcodeproj.
+# (Or create an iOS App in Xcode by hand and add the local package TallyKit; see ios/README.md.)
+# NOT YET RUN: written without access to Xcode or XcodeGen, so expect to adjust it.
+name: Tally
+options:
+  bundleIdPrefix: app.tally
+  deploymentTarget:
+    iOS: "17.0"
+configFiles:
+  Debug: Config/Tally.xcconfig
+  Release: Config/Tally.xcconfig
+packages:
+  TallyKit:
+    path: TallyKit
+targets:
+  Tally:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: TallyKit
+        product: TallyScreens
+      - package: TallyKit
+        product: TallyUI
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Tally
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # read by AppConfig (TallyKit/Sources/TallyUI/Config.swift); the values come from Config/Tally.xcconfig, which comes from .env
+        TallySupabaseURL: $(TALLY_SUPABASE_URL)
+        TallySupabasePublishableKey: $(TALLY_SUPABASE_PUBLISHABLE_KEY)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tally.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: NO

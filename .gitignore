@@ -6,3 +6,10 @@ node_modules/
 dist/
 .idea/
 !.env.example
+
+# iOS: generated files (settings come from .env, so the config must never be committed)
+ios/Config/Tally.xcconfig
+ios/App/Info.plist
+ios/Tally.xcodeproj/
+ios/TallyKit/.build/
+ios/TallyKit/.swiftpm/

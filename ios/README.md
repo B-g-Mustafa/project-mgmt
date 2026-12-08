@@ -1,0 +1,77 @@
+# Tally for iPhone
+
+A minimal native app to **track progress on the go**: see where every project stands, tick tasks off, add a quick task. Projects are created and edited in the web or Mac app and arrive by sync. It works offline and uploads when the connection returns.
+
+| Screen | |
+|---|---|
+| Sign in | Email code (no password) |
+| Projects | Top-level projects with a progress ring and `done/total` |
+| Project | Subprojects, then the task tree. Tap a circle to tick; ticking a group ticks everything in it, with an **Undo** bar |
+| Dashboard | Ring, remaining, overdue, due this week, progress by section |
+| Quick add | `+` adds a task to the project, or swipe a task for **Subtask** |
+| Account & sync | Status (Synced / Syncing / Offline · n waiting …), Sync now, Sign out |
+
+Not in this version: creating projects, drag to reorder, JSON import/export, editing long descriptions, widgets.
+
+## What is verified, and what is not
+
+Written on a machine with only the Swift command line tools (no full Xcode, no iOS SDK, no simulator). Be clear about the difference:
+
+| Part | Verified how |
+|---|---|
+| **Engine**: progress counts, tick and cascade, add, remove, dashboard metrics | 81 tests (`npm run ios:test`), including the shared `schema/fixtures/engine-cases.json` and `nested-projects.json` that the TypeScript tests also use |
+| **Order keys and timestamps** | 720 key results and 17 timestamp cases generated from the real TypeScript libraries (`schema/fixtures/order-keys.json`, `timestamps.json`); Swift must match every one |
+| **Local database** (SQLite) | The same contract tests as the TypeScript stores, on a real file; migrations, crash-safe batches |
+| **Sync engine** (push, pull, newest-wins, quarantine of refused rows, offline, 30-day resync) | Tested with two simulated devices against an in-memory server |
+| **Sign-in and REST calls** | Tested against a stubbed HTTP layer: request shapes, error mapping, token refresh. **Not run against the real Supabase server** |
+| **App model** (edits, undo, retry, account switching, sign-out wipe) | Tested end to end with the real engine and SQLite |
+| **SwiftUI screens** (`TallyScreens`) | **Type-checked against the macOS SDK only, with `@State` stubbed** (its macro plugin needs full Xcode). Never run or looked at on a screen. The `#if os(iOS)` parts were not compiled at all |
+| **The Xcode project** (`project.yml`), signing, running on a phone | **Not done** |
+
+Expect to fix small things in the screens on first run.
+
+## Build and run it
+
+Needs a Mac with **Xcode 16 or newer** and (optional) [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+npm run ios:config           # writes ios/Config/Tally.xcconfig from the repository .env (never committed)
+brew install xcodegen        # once
+cd ios && xcodegen           # creates Tally.xcodeproj from project.yml
+open Tally.xcodeproj         # pick your iPhone or a simulator, set your team under Signing, press Run
+```
+
+Without XcodeGen: in Xcode choose **File → New → Project → iOS App** (Interface: SwiftUI, name Tally), delete its generated source files, drag `ios/App/TallyApp.swift` in, **File → Add Package Dependencies → Add Local…** and pick `ios/TallyKit` (add the `TallyScreens` and `TallyUI` products), then in the target's **Info** tab add two keys, `TallySupabaseURL` = `$(TALLY_SUPABASE_URL)` and `TallySupabasePublishableKey` = `$(TALLY_SUPABASE_PUBLISHABLE_KEY)`, and set `ios/Config/Tally.xcconfig` as the configuration file for Debug and Release.
+
+Run on your own iPhone with a free Apple ID (the app expires after 7 days) or with a paid Apple Developer membership (TestFlight).
+
+## Settings come from `.env`
+
+The backend is not written into the Swift code. `npm run ios:config` turns the repository's `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) into an `.xcconfig`, which fills two Info.plist keys that `AppConfig` reads at launch. Point `.env` at another Supabase project, re-run the command, rebuild. If the keys are missing the app shows a screen that says so, instead of failing mysteriously.
+
+Another database (not Supabase) means implementing `SyncRemote` and a sign-in client in `TallySync` the way `SupabaseRemote` and `SupabaseAuth` do; the engine, store and screens do not change.
+
+## Layout
+
+```
+ios/
+├─ TallyKit/                 Swift package (build and test from the command line)
+│  ├─ Sources/TallyCore      models, progress engine, order keys, timestamps, ULIDs
+│  ├─ Sources/TallySync      SQLite store, Supabase sign-in and REST, sync engine
+│  ├─ Sources/TallyUI        app model, configuration, view pieces (no @State)
+│  ├─ Sources/TallyScreens   the SwiftUI screens (needs full Xcode to build)
+│  ├─ Tests/TallyTests
+│  └─ test.sh                builds the testable targets and runs the tests
+├─ App/TallyApp.swift        the @main entry point
+├─ project.yml               XcodeGen spec (not yet run)
+└─ Config/                   generated xcconfig (git-ignored)
+```
+
+## Behaviour worth knowing
+
+- **Signing out removes this account's data from the phone** (it stays in the cloud). If changes are still waiting to upload, the app says how many will be lost and asks first.
+- **Signing in as a different account** removes the previous account's data from the device before anything is uploaded, so one account's data can never land in another.
+- **An expired session** returns to the sign-in screen but keeps everything on the phone, including unsent ticks; signing in again as the same account uploads them.
+- The session token is kept in the **Keychain** (this device only), never in UserDefaults.
+- Sync runs on launch, when the app returns to the foreground, a moment after each edit, on pull-to-refresh, and by itself after a failure (5 s, 15 s, 1 min, then every 5 min). There is no live push from other devices yet; pull down to refresh.
+- **Running `swift test` here**: with only the command line tools, SwiftPM sometimes fails with "plugin for module … not found". `test.sh` retries only that message.
