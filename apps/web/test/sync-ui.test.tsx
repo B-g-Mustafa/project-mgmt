@@ -1,12 +1,12 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { SyncController, Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
-import { FakeAuth, FakeRemote } from '@tally/sync/testing';
+import { SyncController, Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
+import { FakeAuth, FakeRemote } from '@pace/sync/testing';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { PROVIDERS, supabaseProvider } from '../src/sync/backends';
 import { readSyncConfig, type SyncConfig } from '../src/sync/config';
 import { SyncProvider } from '../src/sync/context';
@@ -42,14 +42,14 @@ async function mount(config: SyncConfig, opts: { remote?: FakeRemote; withData?:
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
   const store = new MemoryStore();
   let controller: SyncController | null = null;
-  const tally = await Tally.open({ store, onSaved: () => controller?.noteLocalChange() });
-  if (opts.withData) tally.createProject({ name: 'Already here' });
-  await tally.flush();
+  const pace = await Pace.open({ store, onSaved: () => controller?.noteLocalChange() });
+  if (opts.withData) pace.createProject({ name: 'Already here' });
+  await pace.flush();
   const auth = new FakeAuth({ 'me@example.com': 'u1' }), remote = opts.remote ?? new FakeRemote();
-  if (config.status === 'ready') { controller = new SyncController({ store, tally, backend: { remote, auth } }); await controller.start(); }
+  if (config.status === 'ready') { controller = new SyncController({ store, pace, backend: { remote, auth } }); await controller.start(); }
   const user = userEvent.setup();
-  render(<SyncProvider value={{ config, controller }}><TallyProvider value={tally}><App /></TallyProvider></SyncProvider>);
-  return { user, tally, controller, auth, remote, store };
+  render(<SyncProvider value={{ config, controller }}><PaceProvider value={pace}><App /></PaceProvider></SyncProvider>);
+  return { user, pace, controller, auth, remote, store };
 }
 const ready = (): SyncConfig => ({ status: 'ready', provider: supabaseProvider, env: SUPA });
 const pill = () => screen.queryByRole('button', { name: /^Sync status:/ });
@@ -99,9 +99,9 @@ describe('Account & sync dialog', () => {
     const remote = new FakeRemote();
     const other = await mount(ready(), { remote });                                // someone already put data in the cloud
     other.auth.set({ userId: 'u1', email: 'me@example.com' }); await new Promise(r => setTimeout(r, 20));
-    other.tally.createProject({ name: 'Cloud project' }); await other.tally.flush(); await other.controller!.syncNow();
+    other.pace.createProject({ name: 'Cloud project' }); await other.pace.flush(); await other.controller!.syncNow();
     document.body.innerHTML = '';
-    const { user, tally, auth } = await mount(ready(), { remote, withData: true });
+    const { user, pace, auth } = await mount(ready(), { remote, withData: true });
     await user.click(pill()!);
     await user.type(await screen.findByLabelText('Email'), 'me@example.com');
     await user.click(screen.getByRole('button', { name: 'Email me a code' }));
@@ -110,15 +110,15 @@ describe('Account & sync dialog', () => {
     expect(await screen.findByText(/You already have projects on this device/)).toBeTruthy();
     expect(screen.getByText(/Nothing has been uploaded yet/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Replace this device/ }));
-    await waitFor(() => expect(tally.projectList().map(x => x.project.name)).toEqual(['Cloud project']));
+    await waitFor(() => expect(pace.projectList().map(x => x.project.name)).toEqual(['Cloud project']));
     expect(await screen.findByText(/Signed in as/)).toBeTruthy();
   });
 
   it('signed in: shows status, Sync now works, Sign out returns to the invitation', async () => {
-    const { user, auth, remote, tally } = await mount(ready());
+    const { user, auth, remote, pace } = await mount(ready());
     auth.set({ userId: 'u1', email: 'me@example.com' });
     await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
-    tally.createProject({ name: 'New one' }); await tally.flush();
+    pace.createProject({ name: 'New one' }); await pace.flush();
     await user.click(pill()!);
     const d = await screen.findByRole('dialog', { name: 'Account & sync' });
     expect(within(d).getByText('me@example.com')).toBeTruthy();
@@ -129,11 +129,11 @@ describe('Account & sync dialog', () => {
   });
 
   it('shows offline and waiting counts without alarming the user', async () => {
-    const { auth, remote, tally } = await mount(ready());
+    const { auth, remote, pace } = await mount(ready());
     auth.set({ userId: 'u1', email: 'me@example.com' });
     await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
     remote.online = false;
-    tally.createProject({ name: 'While offline' }); await tally.flush();
+    pace.createProject({ name: 'While offline' }); await pace.flush();
     await act(async () => { await new Promise(r => setTimeout(r, 1000)); });
     await waitFor(() => expect(pill()!.getAttribute('aria-label')).toMatch(/Offline · 1 waiting/), { timeout: 3000 });
   });

@@ -1,4 +1,4 @@
-import type { ProjectRow, TaskRow } from '@tally/core';
+import type { ProjectRow, TaskRow } from '@pace/core';
 import { AuthError, SyncError, type AuthProvider, type AuthSession, type SyncRemote } from './types';
 
 /**
@@ -55,7 +55,7 @@ export class SupabaseRemote implements SyncRemote {
 
   /** Realtime applies the table's row-level security, so this only fires for the signed-in user's rows. */
   subscribe(onChange: () => void): () => void {
-    const ch = this.client.channel(`tally-sync-${Math.random().toString(36).slice(2)}`)
+    const ch = this.client.channel(`pace-sync-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, onChange)
       .subscribe();

@@ -1,7 +1,7 @@
 import {
   fromProjectRow, fromTaskRow, lastWriterWins, normIso, toProjectRow, toTaskRow,
   type Mutation, type Project, type ProjectRow, type Task, type TaskRow,
-} from '@tally/core';
+} from '@pace/core';
 import {
   SyncError, type LocalStore, type RemoteChange, type Scheduler, type SyncOptions, type SyncRemote, type SyncState, type SyncStatus,
 } from './types';
@@ -17,7 +17,7 @@ const defaultScheduler: Scheduler = { setTimeout: (fn, ms) => setTimeout(fn, ms)
 
 /**
  * Offline-first sync. The app records local edits (`record`), and `sync()` uploads the queue then pulls changes.
- * Conflict rule everywhere: the newer `updatedAt` wins, whole row (see `lastWriterWins` in @tally/core).
+ * Conflict rule everywhere: the newer `updatedAt` wins, whole row (see `lastWriterWins` in @pace/core).
  * Calls to `sync()` never overlap; a call made while one is running is folded into one follow-up run.
  */
 export class SyncEngine {

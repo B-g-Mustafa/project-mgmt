@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { Project, Task } from '@tally/core';
-import { dayDiff } from '@tally/core';
+import type { Project, Task } from '@pace/core';
+import { dayDiff } from '@pace/core';
 import { canDrop, dropTask, safe, tick, type DropZone } from './actions';
-import { useTally } from './context';
+import { usePace } from './context';
 import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
 import { filtersActive, splitMatches, visibleRows, type Row } from './rows';
@@ -22,8 +22,8 @@ function ProgressLine({ done, total, label }: { done: number; total: number; lab
 }
 
 function Header({ project }: { project: Project }) {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const focusId = useUI(s => s.focusId);
   const focus = focusId ? ws.getTask(focusId) : undefined;
   const c = ws.projectCounts(project.id);
@@ -53,7 +53,7 @@ function Header({ project }: { project: Project }) {
 }
 
 function Subprojects({ project }: { project: Project }) {
-  const ws = useTally().workspace;
+  const ws = usePace().workspace;
   const kids = ws.subprojects(project.id);
   if (!kids.length) return null;
   return (
@@ -92,7 +92,7 @@ function TitleInput({ initial, placeholder, onKeyDown, onBlur, label }: { initia
 }
 
 function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; editing: boolean }) {
-  const tally = useTally();
+  const pace = usePace();
   const { task: t, depth, counts, branch } = row;
   const complete = counts.total > 0 && counts.done === counts.total;
   const done = branch ? complete : t.done;
@@ -104,7 +104,7 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
   // ── drag and drop: the grip is the drag handle; the whole row is the drop target ──
   const onDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     const dragId = ui.get().dragId;
-    if (!dragId || !canDrop(tally, dragId, t.id)) { if (ui.get().dropOver === t.id) ui.set({ dropOver: null, dropZone: null }); return; }
+    if (!dragId || !canDrop(pace, dragId, t.id)) { if (ui.get().dropOver === t.id) ui.set({ dropOver: null, dropZone: null }); return; }
     e.preventDefault();
     const r = e.currentTarget.getBoundingClientRect();
     const y = r.height ? (e.clientY - r.top) / r.height : 0.5;
@@ -115,26 +115,26 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
     const { dragId, dropZone: zone } = ui.get();
     e.preventDefault();
     ui.set({ dragId: null, dropOver: null, dropZone: null });
-    if (dragId && zone) dropTask(tally, dragId, t.id, zone);
+    if (dragId && zone) dropTask(pace, dragId, t.id, zone);
   };
 
   const commitTitle = (v: string): boolean => {
     const next = v.trim();
     if (!next || next === t.title) return true;
-    return safe(() => { tally.updateTask(t.id, { title: next }); return true; }) ?? false;
+    return safe(() => { pace.updateTask(t.id, { title: next }); return true; }) ?? false;
   };
   const finish = () => ui.set({ editingId: null });
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>, v: string) => {
     const mod = e.metaKey || e.ctrlKey;
     if (e.key === 'Escape') { e.preventDefault(); finish(); }
-    else if (e.key === 'Enter' && mod) { e.preventDefault(); commitTitle(v); tick(tally, t.id); }
-    else if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (commitTitle(v)) ui.set({ editingId: null, draft: { projectId: t.projectId, parentId: t.id, afterId: tally.workspace.childTasks(t.id).at(-1)?.id ?? null } }); }
+    else if (e.key === 'Enter' && mod) { e.preventDefault(); commitTitle(v); tick(pace, t.id); }
+    else if (e.key === 'Enter' && e.altKey) { e.preventDefault(); if (commitTitle(v)) ui.set({ editingId: null, draft: { projectId: t.projectId, parentId: t.id, afterId: pace.workspace.childTasks(t.id).at(-1)?.id ?? null } }); }
     else if (e.key === 'Enter') { e.preventDefault(); if (commitTitle(v)) ui.set({ editingId: null, draft: { projectId: t.projectId, parentId: t.parentId, afterId: t.id } }); }
-    else if (e.key === 'Tab') { e.preventDefault(); if (commitTitle(v)) safe(() => (e.shiftKey ? tally.outdent(t.id, focusId) : tally.indent(t.id))); }
-    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); safe(() => tally.move(t.id, e.key === 'ArrowUp' ? -1 : 1)); }
+    else if (e.key === 'Tab') { e.preventDefault(); if (commitTitle(v)) safe(() => (e.shiftKey ? pace.outdent(t.id, focusId) : pace.indent(t.id))); }
+    else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); safe(() => pace.move(t.id, e.key === 'ArrowUp' ? -1 : 1)); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const rows = visibleRows(tally.workspace, t.projectId, focusId, query), i = rows.findIndex(r => r.task.id === t.id), n = rows[i + (e.key === 'ArrowUp' ? -1 : 1)];
+      const rows = visibleRows(pace.workspace, t.projectId, focusId, query), i = rows.findIndex(r => r.task.id === t.id), n = rows[i + (e.key === 'ArrowUp' ? -1 : 1)];
       if (commitTitle(v) && n) ui.set({ editingId: n.task.id, selectedId: n.task.id });
     }
   };
@@ -147,12 +147,12 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
         onDragEnd={() => ui.set({ dragId: null, dropOver: null, dropZone: null })}><Icon name="grip" size={14} /></span>
       <span className="guides" style={{ ['--d' as string]: Math.min(depth, 8) }} />
       {branch
-        ? <button className="chev" aria-expanded={!t.collapsed} aria-label={`${t.collapsed ? 'Expand' : 'Collapse'} “${t.title}”`} onClick={e => { e.stopPropagation(); tally.setCollapsed(t.id, !t.collapsed); }}><Icon name="chevron" size={14} /></button>
+        ? <button className="chev" aria-expanded={!t.collapsed} aria-label={`${t.collapsed ? 'Expand' : 'Collapse'} “${t.title}”`} onClick={e => { e.stopPropagation(); pace.setCollapsed(t.id, !t.collapsed); }}><Icon name="chevron" size={14} /></button>
         : <span className="chev none" />}
       {branch
-        ? <button className={`check branch ${complete ? 'on' : ''}`} role="checkbox" aria-checked={complete ? true : counts.done ? 'mixed' : false} aria-label={`Mark all of “${t.title}” ${complete ? 'open' : 'done'}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(tally, t.id); }}>
+        ? <button className={`check branch ${complete ? 'on' : ''}`} role="checkbox" aria-checked={complete ? true : counts.done ? 'mixed' : false} aria-label={`Mark all of “${t.title}” ${complete ? 'open' : 'done'}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(pace, t.id); }}>
           <Ring value={counts.total ? counts.done / counts.total : 0} size={20} stroke={2.6} /><Icon name="check" size={14} className="tick" /></button>
-        : <button className={`check ${t.done ? 'on' : ''}`} role="checkbox" aria-checked={t.done} aria-label={`Done: ${t.title}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(tally, t.id); }}><Icon name="check" size={14} className="tick" /></button>}
+        : <button className={`check ${t.done ? 'on' : ''}`} role="checkbox" aria-checked={t.done} aria-label={`Done: ${t.title}`} onClick={e => { e.stopPropagation(); ui.set({ selectedId: t.id }); tick(pace, t.id); }}><Icon name="check" size={14} className="tick" /></button>}
       <div className="tt">
         {editing
           ? <TitleInput initial={t.title} label="Task title" onKeyDown={onKey} onBlur={v => { if (ui.get().editingId === t.id) { commitTitle(v); finish(); } }} />
@@ -170,11 +170,11 @@ function TaskRow({ row, selected, editing }: { row: Row; selected: boolean; edit
 }
 
 function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
-  const tally = useTally();
+  const pace = usePace();
   const focusId = useUI(s => s.focusId);
   const create = (v: string): Task | undefined => {
     const title = v.trim(); if (!title) return undefined;
-    return safe(() => tally.addTask({ projectId: draft.projectId, parentId: draft.parentId, afterId: draft.afterId, title }));
+    return safe(() => pace.addTask({ projectId: draft.projectId, parentId: draft.parentId, afterId: draft.afterId, title }));
   };
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>, v: string) => {
     if (e.key === 'Escape') { e.preventDefault(); ui.set({ draft: null }); }
@@ -182,10 +182,10 @@ function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
     else if (e.key === 'Enter') { e.preventDefault(); const t = create(v); if (t) { e.currentTarget.value = ''; ui.set({ selectedId: t.id, draft: { projectId: t.projectId, parentId: t.parentId, afterId: t.id } }); } else ui.set({ draft: null }); }
     else if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault();
-      if (draft.afterId) ui.set({ draft: { ...draft, parentId: draft.afterId, afterId: tally.workspace.childTasks(draft.afterId).at(-1)?.id ?? null } });   // become a child of the task above
+      if (draft.afterId) ui.set({ draft: { ...draft, parentId: draft.afterId, afterId: pace.workspace.childTasks(draft.afterId).at(-1)?.id ?? null } });   // become a child of the task above
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      const parent = draft.parentId ? tally.workspace.getTask(draft.parentId) : undefined;
+      const parent = draft.parentId ? pace.workspace.getTask(draft.parentId) : undefined;
       if (parent && parent.id !== focusId) ui.set({ draft: { ...draft, parentId: parent.parentId, afterId: parent.id } });
     }
   };
@@ -200,14 +200,14 @@ function DraftRow({ draft, depth }: { draft: Draft; depth: number }) {
 }
 
 export function Outline({ project }: { project: Project }) {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const focusId = useUI(s => s.focusId), query = useUI(s => s.query), selectedId = useUI(s => s.selectedId), editingId = useUI(s => s.editingId), draft = useUI(s => s.draft);
   const show = useUI(s => s.show), tag = useUI(s => s.tag), highOnly = useUI(s => s.highOnly);
   const filter = { show, tag, highOnly };
   const rows = visibleRows(ws, project.id, focusId, query, filter);
   const filtering = filtersActive(query, filter);
-  const version = tally.getVersion();
+  const version = pace.getVersion();
   const topTags = useMemo(() => {
     const n = new Map<string, number>();
     for (const t of ws.allTasks()) if (t.projectId === project.id) for (const g of t.tags) n.set(g, (n.get(g) ?? 0) + 1);

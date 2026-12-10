@@ -6,8 +6,8 @@ describe('iOS config generated from .env', () => {
 
   it('writes both values, protecting // from being read as an xcconfig comment', () => {
     const text = renderXcconfig(ok);
-    expect(text).toContain('TALLY_SUPABASE_URL = https:/$()/abc.supabase.co');
-    expect(text).toContain('TALLY_SUPABASE_PUBLISHABLE_KEY = sb_publishable_x');
+    expect(text).toContain('PACE_SUPABASE_URL = https:/$()/abc.supabase.co');
+    expect(text).toContain('PACE_SUPABASE_PUBLISHABLE_KEY = sb_publishable_x');
     expect(xcconfigValue('http://localhost:54321/x//y')).toBe('http:/$()/localhost:54321/x/$()/y');
   });
 

@@ -1,4 +1,4 @@
-# Tally for Mac
+# Pace for Mac
 
 The same web app, in a native macOS window (Tauri 2), with the data in one SQLite file instead of the browser's IndexedDB.
 
@@ -22,10 +22,10 @@ You need a Mac with [Rust](https://rustup.rs/) and the Xcode command line tools.
 npm install                 # once, at the repository root
 cd apps/mac
 npm run dev                 # opens the app with live reload (starts the web dev server on :5173 for you)
-npm run build               # produces src-tauri/target/release/bundle/macos/Tally.app and a .dmg
+npm run build               # produces src-tauri/target/release/bundle/macos/Pace.app and a .dmg
 ```
 
-Where the data lives: `~/Library/Application Support/app.tally.desktop/tally.db` (plus `-wal` and `-shm` files while the app runs). Copy that file to back it up, or use **File → Back Up Everything…** for a portable JSON file.
+Where the data lives: `~/Library/Application Support/app.pace.desktop/pace.db` (plus `-wal` and `-shm` files while the app runs). Copy that file to back it up, or use **File → Back Up Everything…** for a portable JSON file.
 
 ## How it fits together
 
@@ -33,7 +33,7 @@ Where the data lives: `~/Library/Application Support/app.tally.desktop/tally.db`
 React UI (apps/web, unchanged)
    │  isNative()? yes → SqlLocalStore over TauriSqlDriver
    ▼
-invoke('db_select' | 'db_batch')  ──►  src-tauri/src/lib.rs (rusqlite)  ──►  tally.db
+invoke('db_select' | 'db_batch')  ──►  src-tauri/src/lib.rs (rusqlite)  ──►  pace.db
                                          db_batch = ONE transaction, so an edit and its upload-queue entry are saved together or not at all
 native menu bar  ──►  'menu' event  ──►  runMenuCommand (apps/web/src/actions.ts)
 save panel       ──►  tauri-plugin-dialog + tauri-plugin-fs

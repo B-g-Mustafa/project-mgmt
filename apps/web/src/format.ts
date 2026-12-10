@@ -1,4 +1,4 @@
-import { dayDiff } from '@tally/core';
+import { dayDiff } from '@pace/core';
 import { isNative, saveTextFileNative } from './native';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

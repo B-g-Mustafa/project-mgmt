@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { normIso, toTaskRow, type Project, type Task } from '@tally/core';
-import { MemoryStore, type LocalStore } from '@tally/sync';
+import { normIso, toTaskRow, type Project, type Task } from '@pace/core';
+import { MemoryStore, type LocalStore } from '@pace/sync';
 import { describe, expect, it } from 'vitest';
 import { IndexedDbStore, SqlLocalStore } from '../src';
 import { NodeSqliteDriver } from './helpers/node-sqlite';

@@ -46,7 +46,7 @@ project-mgmt/
 ├─ supabase/                 migrations (Postgres schema, RLS, LWW trigger) + setup README
 ├─ packages/
 │  ├─ core/            ✔ DONE  workspace.ts (engine), importer, exporter, order, ids, metrics, rows (sync mapping)
-│  ├─ store/           ✔ DONE  Tally app model (commands, undo/redo, write-behind saving with retry) + IndexedDbStore + SqlLocalStore + SyncController. No zustand: a small subscribe/version model was enough
+│  ├─ store/           ✔ DONE  Pace app model (commands, undo/redo, write-behind saving with retry) + IndexedDbStore + SqlLocalStore + SyncController. No zustand: a small subscribe/version model was enough
 │  ├─ storage/               ProjectRepository interface + memory impl (tests)
 │  ├─ sync/            ✔ DONE  engine, LocalStore + SyncRemote + AuthProvider contracts, MemoryStore, FakeRemote, SupabaseRemote, SupabaseAuth
 │  └─ ui/                    components, screens, shortcuts, theme tokens
@@ -104,8 +104,8 @@ user input ─▶ command (e.g. toggleDone, indent, moveTask, importProject)
 |---|---|
 | Window | Transparent title bar with traffic lights inset into the toolbar, vibrant sidebar, remembers size and position |
 | Menus | Native menu bar: **File** (New Project ⌘N, Import JSON… ⌘⇧I, Export JSON… ⌘⇧E, Close), **Edit** (Undo/Redo, Cut/Copy/Paste, Find ⌘F), **View** (Outline ⌘1, Dashboard ⌘2, Inspector ⌘⌥I, Theme), **Window**, **Help** (Shortcuts ?) |
-| Files | Native open / save panels; register `.tally.json` / JSON document type so double-click or dropping on the Dock icon opens the Import dialog |
-| Storage | SQLite file in `~/Library/Application Support/<bundle-id>/tally.db` via the Tauri SQL plugin (sqlx); migrations run on start from `meta.schema_version` |
+| Files | Native open / save panels; register `.pace.json` / JSON document type so double-click or dropping on the Dock icon opens the Import dialog |
+| Storage | SQLite file in `~/Library/Application Support/<bundle-id>/pace.db` via the Tauri SQL plugin (sqlx); migrations run on start from `meta.schema_version` |
 | Permissions | Tauri capabilities least-privilege: dialog + fs scoped to user-picked paths only; no network |
 | Distribution | Sign with a Developer ID certificate and **notarise** (needs an Apple Developer Program membership) for direct download; optional Mac App Store later (sandbox + entitlements) |
 | Updates | Tauri updater (signed update manifest) or Sparkle-style channel; decide at M5 |

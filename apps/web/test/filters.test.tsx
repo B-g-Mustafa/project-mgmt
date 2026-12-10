@@ -1,10 +1,10 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { splitMatches } from '../src/rows';
 import { resetUI, ui } from '../src/ui';
 
@@ -13,18 +13,18 @@ afterEach(() => vi.useRealTimers());
 
 async function setup() {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  const tally = await Tally.open({ store: new MemoryStore() });
-  const p = tally.createProject({ name: 'P' });
-  const add = (title: string, o: Record<string, unknown> = {}) => tally.addTask({ projectId: p.id, title, ...o } as never);
+  const pace = await Pace.open({ store: new MemoryStore() });
+  const p = pace.createProject({ name: 'P' });
+  const add = (title: string, o: Record<string, unknown> = {}) => pace.addTask({ projectId: p.id, title, ...o } as never);
   const design = add('Design', { tags: ['ui'], priority: 3, dueDate: '2026-12-01' });
   add('Homepage', { parentId: design.id, tags: ['ui'] });
-  const pricing = add('Pricing', { parentId: design.id }); tally.toggle(pricing.id);
+  const pricing = add('Pricing', { parentId: design.id }); pace.toggle(pricing.id);
   add('Build', { tags: ['eng'] });
   add('Launch', { dueDate: '2027-01-01', tags: ['eng'] });
-  const docs = add('Docs'); tally.toggle(docs.id);
+  const docs = add('Docs'); pace.toggle(docs.id);
   ui.set({ view: 'outline', projectId: p.id, inspector: false });
-  render(<TallyProvider value={tally}><App /></TallyProvider>);
-  return { tally, p, design, user: userEvent.setup() };
+  render(<PaceProvider value={pace}><App /></PaceProvider>);
+  return { pace, p, design, user: userEvent.setup() };
 }
 const titles = () => [...document.querySelectorAll('[role=treeitem] .title')].map(e => e.textContent);
 const chip = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -77,8 +77,8 @@ describe('quick filters', () => {
   });
 
   it('opens collapsed groups while filtering and puts them back afterwards', async () => {
-    const { user, tally, design } = await setup();
-    tally.setCollapsed(design.id, true);
+    const { user, pace, design } = await setup();
+    pace.setCollapsed(design.id, true);
     await act(async () => {});
     expect(titles()).toEqual(['Design', 'Build', 'Launch', 'Docs']);
     await user.click(chip('#ui'));
@@ -107,9 +107,9 @@ describe('quick filters', () => {
   });
 
   it('filters reset when you open another project', async () => {
-    const { user, tally } = await setup();
+    const { user, pace } = await setup();
     await user.click(chip('Open'));
-    const q = tally.createProject({ name: 'Q' });
+    const q = pace.createProject({ name: 'Q' });
     await act(async () => { ui.set({ view: 'outline', projectId: q.id }); });
     const { openProject } = await import('../src/ui');
     await act(async () => { openProject(q.id); });
@@ -127,8 +127,8 @@ describe('search highlighting', () => {
   });
 
   it('is safe for regex characters and HTML in titles', async () => {
-    const { user, tally, p } = await setup();
-    tally.addTask({ projectId: p.id, title: '<b>bold</b> (x+) [y]' });
+    const { user, pace, p } = await setup();
+    pace.addTask({ projectId: p.id, title: '<b>bold</b> (x+) [y]' });
     await user.type(screen.getByLabelText('Filter tasks'), '(x+');
     const row = document.querySelector('.row .title')!;
     expect(row.textContent).toBe('<b>bold</b> (x+) [y]');

@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
-import { Tally, SqlLocalStore } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
-import type { SqlDriver } from '@tally/store';
+import { Pace, SqlLocalStore } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
+import type { SqlDriver } from '@pace/store';
 import { describe, expect, it, vi } from 'vitest';
 import { runMenuCommand } from '../src/actions';
 import { download } from '../src/format';
@@ -37,9 +37,9 @@ describe('Mac storage driver', () => {
 
   it('the whole app model works on top of it: edits are saved to SQLite and survive a restart', async () => {
     const { invoke } = fakeRust();
-    const first = await Tally.open({ store: await SqlLocalStore.open(new TauriSqlDriver(invoke)) });
+    const first = await Pace.open({ store: await SqlLocalStore.open(new TauriSqlDriver(invoke)) });
     const p = first.createProject({ name: 'On the Mac', shortDescription: 'native' }); first.addTask({ projectId: p.id, title: 'tick me' }); await first.flush();
-    const second = await Tally.open({ store: await SqlLocalStore.open(new TauriSqlDriver(invoke)) });         // "relaunch"
+    const second = await Pace.open({ store: await SqlLocalStore.open(new TauriSqlDriver(invoke)) });         // "relaunch"
     expect(second.projectList().map(x => x.project.name)).toEqual(['On the Mac']);
     expect(second.workspace.allTasks().map(t => t.title)).toEqual(['tick me']);
   });
@@ -60,20 +60,20 @@ describe('running in a browser', () => {
 });
 
 describe('native menu commands', () => {
-  async function setup() { resetUI(); const tally = await Tally.open({ store: new MemoryStore() }); const p = tally.createProject({ name: 'Open one' }); return { tally, p }; }
+  async function setup() { resetUI(); const pace = await Pace.open({ store: new MemoryStore() }); const p = pace.createProject({ name: 'Open one' }); return { pace, p }; }
   it('opens the matching dialogs', async () => {
-    const { tally } = await setup();
-    runMenuCommand(tally, 'new-project'); expect(ui.get().modal).toEqual({ kind: 'new', parentId: null });
-    runMenuCommand(tally, 'import'); expect(ui.get().modal).toEqual({ kind: 'import', text: '' });
-    runMenuCommand(tally, 'account'); expect(ui.get().modal).toEqual({ kind: 'account' });
-    runMenuCommand(tally, 'search'); expect(ui.get().modal).toEqual({ kind: 'palette' });
-    runMenuCommand(tally, 'shortcuts'); expect(ui.get().modal).toEqual({ kind: 'shortcuts' });
+    const { pace } = await setup();
+    runMenuCommand(pace, 'new-project'); expect(ui.get().modal).toEqual({ kind: 'new', parentId: null });
+    runMenuCommand(pace, 'import'); expect(ui.get().modal).toEqual({ kind: 'import', text: '' });
+    runMenuCommand(pace, 'account'); expect(ui.get().modal).toEqual({ kind: 'account' });
+    runMenuCommand(pace, 'search'); expect(ui.get().modal).toEqual({ kind: 'palette' });
+    runMenuCommand(pace, 'shortcuts'); expect(ui.get().modal).toEqual({ kind: 'shortcuts' });
   });
   it('"New subproject" and "Export project" need an open project, and use it', async () => {
-    const { tally, p } = await setup();
-    runMenuCommand(tally, 'new-subproject'); expect(ui.get().modal).toBeNull();                 // no project open: nothing happens
+    const { pace, p } = await setup();
+    runMenuCommand(pace, 'new-subproject'); expect(ui.get().modal).toBeNull();                 // no project open: nothing happens
     ui.set({ view: 'outline', projectId: p.id });
-    runMenuCommand(tally, 'new-subproject'); expect(ui.get().modal).toEqual({ kind: 'new', parentId: p.id });
+    runMenuCommand(pace, 'new-subproject'); expect(ui.get().modal).toEqual({ kind: 'new', parentId: p.id });
   });
-  it('ignores ids it does not know', async () => { const { tally } = await setup(); runMenuCommand(tally, 'nonsense'); expect(ui.get().modal).toBeNull(); });
+  it('ignores ids it does not know', async () => { const { pace } = await setup(); runMenuCommand(pace, 'nonsense'); expect(ui.get().modal).toBeNull(); });
 });

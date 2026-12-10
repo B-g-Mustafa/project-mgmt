@@ -1,11 +1,11 @@
-import type { Tally } from '@tally/store';
+import type { Pace } from '@pace/store';
 import { download, today } from './format';
 import { isNative } from './native';
 import { toast } from './ui';
 
 const DAY = 86_400_000;
 export const BACKUP_EVERY_DAYS = 30;
-const K = { last: 'tally.lastBackup', since: 'tally.dataSince', snooze: 'tally.backupSnooze' };
+const K = { last: 'pace.lastBackup', since: 'pace.dataSince', snooze: 'pace.backupSnooze' };
 
 export interface BackupState { last: number | null; since: number | null; snoozeUntil: number | null }
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -28,9 +28,9 @@ export function backupDue(st: BackupState, now: number, hasData: boolean): boole
 export const daysSince = (st: BackupState, now: number): number | null => (st.last === null ? null : Math.floor((now - st.last) / DAY));
 
 /** Save a file with every project in it. */
-export async function backupNow(tally: Tally): Promise<boolean> {
+export async function backupNow(pace: Pace): Promise<boolean> {
   try {
-    if (!(await download(`tally-backup-${today()}.json`, tally.exportAll()))) return false;      // cancelled in the save panel: not a backup
+    if (!(await download(`pace-backup-${today()}.json`, pace.exportAll()))) return false;      // cancelled in the save panel: not a backup
     markBackedUp(Date.now()); toast(isNative() ? 'Backup saved' : 'Backup saved to your downloads'); return true;
   } catch (e) { toast((e as Error).message); return false; }
 }

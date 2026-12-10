@@ -1,11 +1,11 @@
 {
-  "name": "@tally/store",
+  "name": "@pace/store",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Headless app model (Tally): commands, undo/redo, write-behind persistence, plus the IndexedDB LocalStore.",
+  "description": "Headless app model (Pace): commands, undo/redo, write-behind persistence, plus the IndexedDB LocalStore.",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit" },
-  "dependencies": { "@tally/core": "*", "@tally/sync": "*" },
+  "dependencies": { "@pace/core": "*", "@pace/sync": "*" },
   "devDependencies": { "@types/node": "^22.0.0", "fake-indexeddb": "^6.0.0", "typescript": "^5.6.0", "vitest": "^2.1.0" }
 }

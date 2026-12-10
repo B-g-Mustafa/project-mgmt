@@ -1,4 +1,4 @@
-import type { Priority } from '@tally/core';
+import type { Priority } from '@pace/core';
 
 const P: Record<string, string> = {
   chevron: '<path d="M6 4l4 4-4 4"/>', check: '<path d="M3.5 8.5l3 3 6-7"/>', plus: '<path d="M8 3v10M3 8h10"/>',

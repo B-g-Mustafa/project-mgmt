@@ -1,5 +1,5 @@
 {
-  "name": "tally",
+  "name": "pace",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -11,7 +11,8 @@
     "db:migrate": "node scripts/db/migrate.mjs",
     "sync:doctor": "node scripts/db/doctor.mjs",
     "ios:config": "node scripts/ios-config.mjs",
-    "ios:test": "ios/TallyKit/test.sh"
+    "ios:test": "ios/PaceKit/test.sh",
+    "icons": "scripts/make-icons.sh"
   },
   "devDependencies": {
     "pg": "^8.23.1"

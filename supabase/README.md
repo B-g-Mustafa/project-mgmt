@@ -1,6 +1,6 @@
 # Supabase setup
 
-Sync backend for Tally. Design and reasoning: [`docs/06-sync-and-ios.md`](../docs/06-sync-and-ios.md).
+Sync backend for Pace. Design and reasoning: [`docs/06-sync-and-ios.md`](../docs/06-sync-and-ios.md).
 
 ## One-time setup (needs your Supabase account)
 

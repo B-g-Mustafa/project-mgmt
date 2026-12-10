@@ -1,5 +1,5 @@
-import { SyncEngine, type AuthProvider, type AuthSession, type LocalStore, type Scheduler, type SyncBackend, type SyncStatus } from '@tally/sync';
-import type { Tally } from './tally';
+import { SyncEngine, type AuthProvider, type AuthSession, type LocalStore, type Scheduler, type SyncBackend, type SyncStatus } from '@pace/sync';
+import type { Pace } from './pace';
 
 export type SyncPhase = 'starting' | 'signed-out' | 'needs-choice' | 'ready';
 export interface SyncState {
@@ -28,13 +28,13 @@ export class SyncController {
   private saveTimer: unknown = null;
   private chain: Promise<void> = Promise.resolve();
   private readonly store: LocalStore;
-  private readonly tally: Tally;
+  private readonly pace: Pace;
   private readonly backend: SyncBackend;
   private readonly sched: Scheduler;
   private readonly now: () => number;
 
-  constructor(o: { store: LocalStore; tally: Tally; backend: SyncBackend; scheduler?: Scheduler; now?: () => number }) {
-    this.store = o.store; this.tally = o.tally; this.backend = o.backend; this.sched = o.scheduler ?? defaultScheduler; this.now = o.now ?? Date.now;
+  constructor(o: { store: LocalStore; pace: Pace; backend: SyncBackend; scheduler?: Scheduler; now?: () => number }) {
+    this.store = o.store; this.pace = o.pace; this.backend = o.backend; this.sched = o.scheduler ?? defaultScheduler; this.now = o.now ?? Date.now;
   }
 
   subscribe = (fn: () => void): (() => void) => { this.subs.add(fn); return () => { this.subs.delete(fn); }; };
@@ -71,16 +71,16 @@ export class SyncController {
       const user = this.state.user;
       if (this.state.phase !== 'needs-choice' || !user) return;
       this.engine = this.makeEngine();
-      if (mode === 'replace') await this.tally.flush();
+      if (mode === 'replace') await this.pace.flush();
       await this.engine.adoptCloud(mode);
       await this.store.setMeta('syncUser', user.userId);
-      await this.tally.flush(); await this.tally.reload();
+      await this.pace.flush(); await this.pace.reload();
       this.set({ phase: 'ready', choice: null });
       this.engine.start();
     });
   }
   /** Sync right now (also the way back after a "signed out" or "unavailable" state). */
-  async syncNow(): Promise<void> { await this.tally.flush(); await this.engine?.resume(); }
+  async syncNow(): Promise<void> { await this.pace.flush(); await this.engine?.resume(); }
 
   /** Called by the app model after every saved edit. */
   noteLocalChange(): void {
@@ -97,7 +97,7 @@ export class SyncController {
     return new SyncEngine({
       store: this.store, remote: this.backend.remote, now: this.now, scheduler: this.sched,
       onStatus: status => this.set({ status }),
-      onRemoteChange: () => { void this.tally.flush().then(() => this.tally.reload()); },   // never reload over an edit that is still being saved
+      onRemoteChange: () => { void this.pace.flush().then(() => this.pace.reload()); },   // never reload over an edit that is still being saved
     });
   }
 

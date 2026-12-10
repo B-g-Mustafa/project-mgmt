@@ -1,4 +1,4 @@
--- Tally sync schema (Supabase / Postgres).
+-- Pace sync schema (Supabase / Postgres).
 -- Apply with the Supabase SQL editor or `supabase db push`. See docs/06-sync-and-ios.md.
 --
 -- Model: each device keeps a full local copy (local-first) and syncs rows with this database.
@@ -55,7 +55,7 @@ create index tasks_pull    on public.tasks    (owner_id, server_updated_at);
 create index tasks_project on public.tasks    (owner_id, project_id);
 
 -- ───────────── conflict rule + timestamps ─────────────
-create or replace function public.tally_before_write() returns trigger
+create or replace function public.pace_before_write() returns trigger
 language plpgsql as $$
 begin
   -- A device with a wrong clock must not win every conflict forever: never accept a time more than 5 minutes ahead.
@@ -76,9 +76,9 @@ end;
 $$;
 
 create trigger projects_before_write before insert or update on public.projects
-  for each row execute function public.tally_before_write();
+  for each row execute function public.pace_before_write();
 create trigger tasks_before_write before insert or update on public.tasks
-  for each row execute function public.tally_before_write();
+  for each row execute function public.pace_before_write();
 
 -- ───────────── row level security ─────────────
 alter table public.projects enable row level security;

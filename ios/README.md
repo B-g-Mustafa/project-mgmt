@@ -1,4 +1,4 @@
-# Tally for iPhone
+# Pace for iPhone
 
 A minimal native app to **track progress on the go**: see where every project stands, tick tasks off, add a quick task. Projects are created and edited in the web or Mac app and arrive by sync. It works offline and uploads when the connection returns.
 
@@ -25,7 +25,7 @@ Written on a machine with only the Swift command line tools (no full Xcode, no i
 | **Sync engine** (push, pull, newest-wins, quarantine of refused rows, offline, 30-day resync) | Tested with two simulated devices against an in-memory server |
 | **Sign-in and REST calls** | Tested against a stubbed HTTP layer: request shapes, error mapping, token refresh. **Not run against the real Supabase server** |
 | **App model** (edits, undo, retry, account switching, sign-out wipe) | Tested end to end with the real engine and SQLite |
-| **SwiftUI screens** (`TallyScreens`) | **Type-checked against the macOS SDK only, with `@State` stubbed** (its macro plugin needs full Xcode). Never run or looked at on a screen. The `#if os(iOS)` parts were not compiled at all |
+| **SwiftUI screens** (`PaceScreens`) | **Type-checked against the macOS SDK only, with `@State` stubbed** (its macro plugin needs full Xcode). Never run or looked at on a screen. The `#if os(iOS)` parts were not compiled at all |
 | **The Xcode project** (`project.yml`), signing, running on a phone | **Not done** |
 
 Expect to fix small things in the screens on first run.
@@ -35,13 +35,13 @@ Expect to fix small things in the screens on first run.
 Needs a Mac with **Xcode 16 or newer** and (optional) [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
-npm run ios:config           # writes ios/Config/Tally.xcconfig from the repository .env (never committed)
+npm run ios:config           # writes ios/Config/Pace.xcconfig from the repository .env (never committed)
 brew install xcodegen        # once
-cd ios && xcodegen           # creates Tally.xcodeproj from project.yml
-open Tally.xcodeproj         # pick your iPhone or a simulator, set your team under Signing, press Run
+cd ios && xcodegen           # creates Pace.xcodeproj from project.yml
+open Pace.xcodeproj         # pick your iPhone or a simulator, set your team under Signing, press Run
 ```
 
-Without XcodeGen: in Xcode choose **File → New → Project → iOS App** (Interface: SwiftUI, name Tally), delete its generated source files, drag `ios/App/TallyApp.swift` in, **File → Add Package Dependencies → Add Local…** and pick `ios/TallyKit` (add the `TallyScreens` and `TallyUI` products), then in the target's **Info** tab add two keys, `TallySupabaseURL` = `$(TALLY_SUPABASE_URL)` and `TallySupabasePublishableKey` = `$(TALLY_SUPABASE_PUBLISHABLE_KEY)`, and set `ios/Config/Tally.xcconfig` as the configuration file for Debug and Release.
+Without XcodeGen: in Xcode choose **File → New → Project → iOS App** (Interface: SwiftUI, name Pace), delete its generated source files, drag `ios/App/PaceApp.swift` in, **File → Add Package Dependencies → Add Local…** and pick `ios/PaceKit` (add the `PaceScreens` and `PaceUI` products), then in the target's **Info** tab add two keys, `PaceSupabaseURL` = `$(PACE_SUPABASE_URL)` and `PaceSupabasePublishableKey` = `$(PACE_SUPABASE_PUBLISHABLE_KEY)`, and set `ios/Config/Pace.xcconfig` as the configuration file for Debug and Release.
 
 Run on your own iPhone with a free Apple ID (the app expires after 7 days) or with a paid Apple Developer membership (TestFlight).
 
@@ -49,20 +49,20 @@ Run on your own iPhone with a free Apple ID (the app expires after 7 days) or wi
 
 The backend is not written into the Swift code. `npm run ios:config` turns the repository's `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) into an `.xcconfig`, which fills two Info.plist keys that `AppConfig` reads at launch. Point `.env` at another Supabase project, re-run the command, rebuild. If the keys are missing the app shows a screen that says so, instead of failing mysteriously.
 
-Another database (not Supabase) means implementing `SyncRemote` and a sign-in client in `TallySync` the way `SupabaseRemote` and `SupabaseAuth` do; the engine, store and screens do not change.
+Another database (not Supabase) means implementing `SyncRemote` and a sign-in client in `PaceSync` the way `SupabaseRemote` and `SupabaseAuth` do; the engine, store and screens do not change.
 
 ## Layout
 
 ```
 ios/
-├─ TallyKit/                 Swift package (build and test from the command line)
-│  ├─ Sources/TallyCore      models, progress engine, order keys, timestamps, ULIDs
-│  ├─ Sources/TallySync      SQLite store, Supabase sign-in and REST, sync engine
-│  ├─ Sources/TallyUI        app model, configuration, view pieces (no @State)
-│  ├─ Sources/TallyScreens   the SwiftUI screens (needs full Xcode to build)
-│  ├─ Tests/TallyTests
+├─ PaceKit/                 Swift package (build and test from the command line)
+│  ├─ Sources/PaceCore      models, progress engine, order keys, timestamps, ULIDs
+│  ├─ Sources/PaceSync      SQLite store, Supabase sign-in and REST, sync engine
+│  ├─ Sources/PaceUI        app model, configuration, view pieces (no @State)
+│  ├─ Sources/PaceScreens   the SwiftUI screens (needs full Xcode to build)
+│  ├─ Tests/PaceTests
 │  └─ test.sh                builds the testable targets and runs the tests
-├─ App/TallyApp.swift        the @main entry point
+├─ App/PaceApp.swift        the @main entry point
 ├─ project.yml               XcodeGen spec (not yet run)
 └─ Config/                   generated xcconfig (git-ignored)
 ```

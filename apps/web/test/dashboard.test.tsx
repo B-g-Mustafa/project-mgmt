@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sample from '../../../schema/sample-project.json';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { resetUI, ui } from '../src/ui';
 
 /** The sample project, with every task created on 2 Nov so the burn-up has real history. */
@@ -18,12 +18,12 @@ const withCreated = (): string => {
 
 async function dash(opts: { json?: string; view?: 'dashboard' | 'outline' } = {}) {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  const tally = await Tally.open({ store: new MemoryStore() });
-  const r = tally.importJson(opts.json ?? withCreated());
+  const pace = await Pace.open({ store: new MemoryStore() });
+  const r = pace.importJson(opts.json ?? withCreated());
   const user = userEvent.setup();
   ui.set({ view: opts.view ?? 'dashboard', projectId: r.rootProjectIds[0]! });
-  render(<TallyProvider value={tally}><App /></TallyProvider>);
-  return { tally, user, id: r.rootProjectIds[0]! };
+  render(<PaceProvider value={pace}><App /></PaceProvider>);
+  return { pace, user, id: r.rootProjectIds[0]! };
 }
 const stat = (label: string) => [...document.querySelectorAll<HTMLElement>('.stats4 .stat')].find(e => e.textContent!.includes(label))!;
 const hero = () => document.querySelector('.hero .big')!.textContent;
@@ -73,10 +73,10 @@ describe('dashboard numbers', () => {
 
   it('an empty project explains itself and offers the outline', async () => {
     localStorage.clear(); resetUI();
-    const tally = await Tally.open({ store: new MemoryStore() });
-    const p = tally.createProject({ name: 'Empty' });
+    const pace = await Pace.open({ store: new MemoryStore() });
+    const p = pace.createProject({ name: 'Empty' });
     ui.set({ view: 'dashboard', projectId: p.id });
-    render(<TallyProvider value={tally}><App /></TallyProvider>);
+    render(<PaceProvider value={pace}><App /></PaceProvider>);
     expect(screen.getByText('Nothing to track yet')).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Open outline' }));
     expect(ui.get().view).toBe('outline');
@@ -92,10 +92,10 @@ describe('click-through', () => {
   });
 
   it('the Overdue tile jumps to the overdue task, selected', async () => {
-    const { user, tally } = await dash();
+    const { user, pace } = await dash();
     await user.click(stat('Overdue'));
     expect(ui.get().view).toBe('outline');
-    expect(ui.get().selectedId).toBe(tally.workspace.allTasks().find(t => t.title === 'Synthesize notes')!.id);
+    expect(ui.get().selectedId).toBe(pace.workspace.allTasks().find(t => t.title === 'Synthesize notes')!.id);
   });
 
   it('tiles with a zero count are disabled', async () => {
@@ -180,25 +180,25 @@ describe('burn-up chart', () => {
 describe('project status', () => {
   async function two() {
     localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-    const tally = await Tally.open({ store: new MemoryStore() });
-    const live = tally.createProject({ name: 'Live' }); const old = tally.createProject({ name: 'Old news' });
-    tally.addTask({ projectId: old.id, title: 'late', dueDate: '2026-12-01' });         // overdue, but in a project we archive
-    tally.addTask({ projectId: live.id, title: 'fine' });
+    const pace = await Pace.open({ store: new MemoryStore() });
+    const live = pace.createProject({ name: 'Live' }); const old = pace.createProject({ name: 'Old news' });
+    pace.addTask({ projectId: old.id, title: 'late', dueDate: '2026-12-01' });         // overdue, but in a project we archive
+    pace.addTask({ projectId: live.id, title: 'fine' });
     const user = userEvent.setup();
     ui.set({ view: 'home' });
-    render(<TallyProvider value={tally}><App /></TallyProvider>);
-    return { tally, user, live, old };
+    render(<PaceProvider value={pace}><App /></PaceProvider>);
+    return { pace, user, live, old };
   }
   const sidebar = () => within(screen.getByRole('list', { name: 'Projects' }));
 
   it('archiving hides the project from the sidebar and Home and stops it counting as overdue', async () => {
-    const { user, tally, old } = await two();
+    const { user, pace, old } = await two();
     expect(screen.getByText('Overdue').closest('.stat')!.querySelector('b')!.textContent).toBe('1');
     await act(async () => { ui.set({ view: 'outline', projectId: old.id }); });
     await user.click(screen.getByRole('button', { name: 'Edit project' }));
     await user.selectOptions(screen.getByLabelText('Status'), 'archived');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(tally.workspace.getProject(old.id)!.status).toBe('archived');
+    expect(pace.workspace.getProject(old.id)!.status).toBe('archived');
     expect(screen.getByRole('status').textContent).toContain('This project is archived.');   // you are still looking at it, with a way back
     await act(async () => { ui.set({ view: 'home', projectId: null }); });
     expect(sidebar().queryByText('Old news')).toBeNull();
@@ -208,21 +208,21 @@ describe('project status', () => {
   });
 
   it('"Show archived" brings it back, tagged, and Reactivate restores it', async () => {
-    const { user, tally, old } = await two();
-    tally.updateProject(old.id, { status: 'archived' });
+    const { user, pace, old } = await two();
+    pace.updateProject(old.id, { status: 'archived' });
     await act(async () => {});
     await user.click(screen.getByRole('button', { name: 'Show 1 archived project' }));
     expect(screen.getByRole('heading', { name: /Old news/ }).textContent).toContain('archived');
     expect(screen.getByText('Overdue').closest('.stat')!.querySelector('b')!.textContent).toBe('0');   // shown, but its overdue task still does not count
     await user.click(screen.getByRole('heading', { name: /Old news/ }));
     await user.click(await screen.findByRole('button', { name: 'Reactivate' }));
-    expect(tally.workspace.getProject(old.id)!.status).toBe('active');
+    expect(pace.workspace.getProject(old.id)!.status).toBe('active');
     expect(screen.queryByRole('button', { name: 'Reactivate' })).toBeNull();
   });
 
   it('a paused project stays visible and is labelled', async () => {
-    const { tally, old } = await two();
-    tally.updateProject(old.id, { status: 'paused' });
+    const { pace, old } = await two();
+    pace.updateProject(old.id, { status: 'paused' });
     await act(async () => {});
     expect(sidebar().getByText('Old news')).toBeTruthy();
     expect(sidebar().getByText('paused')).toBeTruthy();

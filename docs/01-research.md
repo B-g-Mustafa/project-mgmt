@@ -1,6 +1,6 @@
 # 01 · Research: what existing tools do, and where the gap is
 
-> Working title for the product: **Tally** (placeholder, easy to rename).
+> Working title for the product: **Pace** (placeholder, easy to rename).
 > Research date: December 2026. Method: web search across vendor docs, community forums, changelogs and reviews for 12 tools.
 > **Caveat:** many claims below come from community posts and reviews, not official docs. They are marked *(community)* or *(review)*. Re-verify anything before quoting it publicly.
 
@@ -48,7 +48,7 @@
 | Notion | ~ | ~ (manual) | ~ | ~ | ✖ |
 | Linear | ~ | ~ (project level) | ✔ | ~ | ✔ (feels local) |
 | Workflowy | ✔ | ✖ | ✔ | ~ | ~ |
-| **Tally (target)** | **✔** | **✔** | **✔** | **✔ (round-trips)** | **✔** |
+| **Pace (target)** | **✔** | **✔** | **✔** | **✔ (round-trips)** | **✔** |
 
 ---
 

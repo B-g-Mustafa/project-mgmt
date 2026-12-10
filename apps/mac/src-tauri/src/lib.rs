@@ -1,5 +1,5 @@
-//! Tally's Mac shell. It does three things for the web app that a browser cannot:
-//!  1. keeps the data in one SQLite file (`tally.db` in the app's data folder) behind two commands, `db_select` and `db_batch`;
+//! Pace's Mac shell. It does three things for the web app that a browser cannot:
+//!  1. keeps the data in one SQLite file (`pace.db` in the app's data folder) behind two commands, `db_select` and `db_batch`;
 //!  2. shows a native menu bar and tells the page which item was chosen (the `menu` event);
 //!  3. (via plugins) shows a real save panel and writes the file the user picked.
 //!
@@ -85,7 +85,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     // would fire the same action twice. Undo/Redo are left out of Edit for the same reason (the app has its own).
     let item = |id: &str, label: &str| MenuItemBuilder::with_id(id, label).build(app);
 
-    let tally = SubmenuBuilder::new(app, "Tally")
+    let pace = SubmenuBuilder::new(app, "Pace")
         .about(None)
         .separator()
         .item(&item("account", "Account & Sync…")?)
@@ -117,7 +117,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let window = SubmenuBuilder::new(app, "Window").minimize().maximize().build()?;
     let help = SubmenuBuilder::new(app, "Help").item(&item("shortcuts", "Keyboard Shortcuts")?).build()?;
 
-    MenuBuilder::new(app).items(&[&tally, &file, &edit, &view, &window, &help]).build()
+    MenuBuilder::new(app).items(&[&pace, &file, &edit, &view, &window, &help]).build()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -128,7 +128,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let conn = Connection::open(dir.join("tally.db"))?;
+            let conn = Connection::open(dir.join("pace.db"))?;
             // WAL keeps readers and the writer out of each other's way and survives a crash mid-write
             conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
             app.manage(Db(Mutex::new(conn)));
@@ -140,5 +140,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![db_select, db_batch])
         .run(tauri::generate_context!())
-        .expect("error while running Tally");
+        .expect("error while running Pace");
 }

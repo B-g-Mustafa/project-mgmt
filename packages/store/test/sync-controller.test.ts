@@ -1,7 +1,7 @@
-import { AuthError, MemoryStore } from '@tally/sync';
-import { FakeAuth, FakeRemote, ManualScheduler } from '@tally/sync/testing';
+import { AuthError, MemoryStore } from '@pace/sync';
+import { FakeAuth, FakeRemote, ManualScheduler } from '@pace/sync/testing';
 import { describe, expect, it } from 'vitest';
-import { SyncController, Tally } from '../src';
+import { SyncController, Pace } from '../src';
 
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)); };
 const EMAIL = 'me@example.com';
@@ -11,21 +11,21 @@ let clock = 0;   // ONE wall clock for every simulated device: a later edit must
 async function device(remote: FakeRemote, ids: Record<string, string> = { [EMAIL]: 'u1' }) {
   const store = new MemoryStore(), sched = new ManualScheduler(), auth = new FakeAuth(ids);
   let ctrl!: SyncController;
-  const tally = await Tally.open({ store, now: () => new Date(Date.parse('2026-12-10T10:00:00Z') + ++clock * 1000).toISOString(), onSaved: () => ctrl.noteLocalChange() });
-  ctrl = new SyncController({ store, tally, backend: { remote, auth }, scheduler: sched });
+  const pace = await Pace.open({ store, now: () => new Date(Date.parse('2026-12-10T10:00:00Z') + ++clock * 1000).toISOString(), onSaved: () => ctrl.noteLocalChange() });
+  ctrl = new SyncController({ store, pace, backend: { remote, auth }, scheduler: sched });
   await ctrl.start();
   const signIn = async (email = EMAIL) => { await ctrl.sendCode(email); await ctrl.verifyCode(email, auth.sent.at(-1)!.code); await settle(); };
-  return { store, sched, auth, tally, ctrl, signIn, state: () => ctrl.getState() };
+  return { store, sched, auth, pace, ctrl, signIn, state: () => ctrl.getState() };
 }
 type Dev = Awaited<ReturnType<typeof device>>;
-const names = (d: Dev) => d.tally.projectList().map(x => x.project.name);
-const upload = async (d: Dev) => { await d.tally.flush(); await d.sched.advance(900); await settle(); };
+const names = (d: Dev) => d.pace.projectList().map(x => x.project.name);
+const upload = async (d: Dev) => { await d.pace.flush(); await d.sched.advance(900); await settle(); };
 
 describe('SyncController', () => {
   it('starts signed out; edits are saved and queued, but nothing is uploaded', async () => {
     const remote = new FakeRemote(); const a = await device(remote);
     expect(a.state()).toMatchObject({ phase: 'signed-out', user: null });
-    a.tally.createProject({ name: 'Offline work' });
+    a.pace.createProject({ name: 'Offline work' });
     await upload(a);
     expect(remote.projects.size).toBe(0);
     expect(a.state().status.pending).toBe(1);
@@ -33,7 +33,7 @@ describe('SyncController', () => {
 
   it('sign-in on an empty device just starts syncing and pulls everything', async () => {
     const remote = new FakeRemote(); const a = await device(remote); await a.signIn();
-    a.tally.createProject({ name: 'From A' }); await upload(a);
+    a.pace.createProject({ name: 'From A' }); await upload(a);
     const b = await device(remote); await b.signIn();
     expect(b.state()).toMatchObject({ phase: 'ready', choice: null });
     expect(names(b)).toEqual(['From A']);
@@ -50,9 +50,9 @@ describe('SyncController', () => {
   describe('a device that already has data', () => {
     async function withLocalData() {
       const remote = new FakeRemote();
-      const cloud = await device(remote); await cloud.signIn(); cloud.tally.createProject({ name: 'In the cloud' }); await upload(cloud);
-      const local = await device(remote); local.tally.createProject({ name: 'Only on this device' });
-      await local.tally.flush();
+      const cloud = await device(remote); await cloud.signIn(); cloud.pace.createProject({ name: 'In the cloud' }); await upload(cloud);
+      const local = await device(remote); local.pace.createProject({ name: 'Only on this device' });
+      await local.pace.flush();
       return { remote, cloud, local };
     }
 
@@ -86,7 +86,7 @@ describe('SyncController', () => {
     const remote1 = new FakeRemote(), remote2 = new FakeRemote();
     const ids = { 'me@example.com': 'u1', 'other@example.com': 'u2' };
     const a = await device(remote1, ids); await a.signIn('me@example.com');
-    a.tally.createProject({ name: 'Private to u1' }); await upload(a);
+    a.pace.createProject({ name: 'Private to u1' }); await upload(a);
     await a.ctrl.signOut();
     (a.ctrl as unknown as { backend: { remote: unknown } }).backend.remote = remote2;          // the second account's server side
     await a.signIn('other@example.com');
@@ -101,14 +101,14 @@ describe('SyncController', () => {
   it('live changes: an edit on one device appears on the other without any action', async () => {
     const remote = new FakeRemote();
     const a = await device(remote); await a.signIn(); const b = await device(remote); await b.signIn();
-    const p = a.tally.createProject({ name: 'Shared' }); a.tally.addTask({ projectId: p.id, title: 'first' });
+    const p = a.pace.createProject({ name: 'Shared' }); a.pace.addTask({ projectId: p.id, title: 'first' });
     await upload(a);
     await b.sched.advance(400); await settle();
-    expect(b.tally.workspace.rootTasks(p.id).map(t => t.title)).toEqual(['first']);
-    b.tally.toggle(b.tally.workspace.rootTasks(p.id)[0]!.id);
+    expect(b.pace.workspace.rootTasks(p.id).map(t => t.title)).toEqual(['first']);
+    b.pace.toggle(b.pace.workspace.rootTasks(p.id)[0]!.id);
     await upload(b);
     await a.sched.advance(400); await settle();
-    expect(a.tally.workspace.projectCounts(p.id)).toEqual({ done: 1, total: 1 });
+    expect(a.pace.workspace.projectCounts(p.id)).toEqual({ done: 1, total: 1 });
   });
 
   it('a refresh from another device never wipes an edit that is still being saved', async () => {
@@ -117,19 +117,19 @@ describe('SyncController', () => {
     let release!: () => void; const gate = new Promise<void>(r => { release = r; });
     const commit = a.store.commit.bind(a.store);
     a.store.commit = async (p, t) => { await gate; return commit(p, t); };                       // A's disk is slow
-    a.tally.createProject({ name: 'Typed just now' });                                           // visible at once, not saved yet
-    b.tally.createProject({ name: 'From B' }); await upload(b);
+    a.pace.createProject({ name: 'Typed just now' });                                           // visible at once, not saved yet
+    b.pace.createProject({ name: 'From B' }); await upload(b);
     await a.sched.advance(400); await settle();                                                  // A hears about B's change and refreshes
-    release(); await settle(); await a.tally.flush(); await settle();
+    release(); await settle(); await a.pace.flush(); await settle();
     expect(names(a).sort()).toEqual(['From B', 'Typed just now']);
   });
 
   it('signing out keeps your data and keeps queuing edits; signing back in uploads them with no question', async () => {
     const remote = new FakeRemote(); const a = await device(remote); await a.signIn();
-    a.tally.createProject({ name: 'Before' }); await upload(a);
+    a.pace.createProject({ name: 'Before' }); await upload(a);
     await a.ctrl.signOut();
     expect(a.state()).toMatchObject({ phase: 'signed-out', user: null });
-    a.tally.createProject({ name: 'While signed out' }); await upload(a);
+    a.pace.createProject({ name: 'While signed out' }); await upload(a);
     expect(remote.projects.size).toBe(1);
     expect(a.state().status.pending).toBe(1);
     await a.signIn();
@@ -153,7 +153,7 @@ describe('SyncController', () => {
   it('reports an outage, keeps editing, and catches up when the server returns', async () => {
     const remote = new FakeRemote(); const a = await device(remote); await a.signIn();
     remote.online = false;
-    a.tally.createProject({ name: 'During outage' }); await upload(a);
+    a.pace.createProject({ name: 'During outage' }); await upload(a);
     expect(a.state().status).toMatchObject({ state: 'offline', pending: 1 });
     remote.online = true;
     await a.sched.advance(60_000); await settle();
@@ -163,7 +163,7 @@ describe('SyncController', () => {
 
   it('syncNow recovers from a signed-out server rejection once you are signed in again', async () => {
     const remote = new FakeRemote(); const a = await device(remote); await a.signIn();
-    a.tally.createProject({ name: 'X' }); await a.tally.flush();
+    a.pace.createProject({ name: 'X' }); await a.pace.flush();
     remote.failNext('auth', 'JWT expired');
     await a.ctrl.syncNow(); await settle();
     expect(a.state().status.state).toBe('signed-out');
@@ -175,7 +175,7 @@ describe('SyncController', () => {
   it('stop() ends all activity', async () => {
     const remote = new FakeRemote(); const a = await device(remote); await a.signIn();
     a.ctrl.stop();
-    a.tally.createProject({ name: 'After stop' }); await upload(a);
+    a.pace.createProject({ name: 'After stop' }); await upload(a);
     expect(remote.projects.size).toBe(0);
   });
 });

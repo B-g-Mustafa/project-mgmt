@@ -1,4 +1,4 @@
-# Tally
+# Pace
 
 A project tracker where **progress rolls up by itself**.
 
@@ -29,7 +29,7 @@ Requires Node 22 or newer.
 
 ```bash
 npm install
-npm run dev -w @tally/web        # http://localhost:5173
+npm run dev -w @pace/web        # http://localhost:5173
 ```
 
 That is all you need to use it on one device; no account or database is required.
@@ -37,7 +37,7 @@ That is all you need to use it on one device; no account or database is required
 **Production build and install**
 
 ```bash
-npm run build -w @tally/web      # output: apps/web/dist
+npm run build -w @pace/web      # output: apps/web/dist
 ```
 
 Serve `apps/web/dist` from any static host (Netlify, Vercel, GitHub Pages, nginx). Open it in Chrome, Edge or Safari and choose **Install** / **Add to Home Screen**; it then opens offline.
@@ -96,9 +96,9 @@ npm run dev                     # development window with live reload
 npm run build                   # release build
 ```
 
-The release build produces `apps/mac/src-tauri/target/release/bundle/macos/Tally.app` and a `.dmg` next to it. Drag `Tally.app` into Applications. It is unsigned, so macOS will warn the first time: right-click the app and choose Open.
+The release build produces `apps/mac/src-tauri/target/release/bundle/macos/Pace.app` and a `.dmg` next to it. Drag `Pace.app` into Applications. It is unsigned, so macOS will warn the first time: right-click the app and choose Open.
 
-Your data is one SQLite file, `~/Library/Application Support/app.tally.desktop/tally.db`. Sync settings from `.env` are compiled in at build time.
+Your data is one SQLite file, `~/Library/Application Support/app.pace.desktop/pace.db`. Sync settings from `.env` are compiled in at build time.
 
 > **Status:** the Rust code has never been compiled. Expect small fixes on the first build. See [`apps/mac/README.md`](apps/mac/README.md).
 
@@ -108,9 +108,9 @@ Requires a Mac with **Xcode 16+** and [XcodeGen](https://github.com/yonaskolb/Xc
 
 ```bash
 cp .env.example .env            # fill in the two VITE_SUPABASE_* values (the app needs a backend to show data)
-npm run ios:config              # writes ios/Config/Tally.xcconfig from .env
-cd ios && xcodegen              # creates Tally.xcodeproj
-open Tally.xcodeproj
+npm run ios:config              # writes ios/Config/Pace.xcconfig from .env
+cd ios && xcodegen              # creates Pace.xcodeproj
+open Pace.xcodeproj
 ```
 
 In Xcode: select your iPhone or a simulator, set your team under *Signing & Capabilities*, press Run. Sign in with the same email you use on the web app; your projects appear. Projects are created in the web or Mac app; the phone is for tracking, ticking tasks and quick-adding.
@@ -131,7 +131,7 @@ Settings are never hard-coded; they come from `.env`.
 2. Register it in `PROVIDERS` in `apps/web/src/sync/backends.ts` with its `id`, the env variables it needs, and a `create(env)` function.
 3. Set `VITE_SYNC_PROVIDER=<id>` and its variables in `.env`.
 4. Mac app only: add the backend's address to `connect-src` in `apps/mac/src-tauri/tauri.conf.json`.
-5. iPhone: implement the same two roles in `ios/TallyKit/Sources/TallySync`.
+5. iPhone: implement the same two roles in `ios/PaceKit/Sources/PaceSync`.
 
 The server must enforce owner-only access, newest-write-wins, soft deletes, and a server-set `server_updated_at`; the Supabase migration is the reference. Plain Postgres works if it provides Supabase's `auth.users` and `auth.uid()`. Full details and troubleshooting: [`docs/07-setup-and-backends.md`](docs/07-setup-and-backends.md).
 
@@ -140,7 +140,7 @@ The server must enforce owner-only access, newest-write-wins, soft deletes, and 
 ```
 apps/web        React + Vite web app (PWA)
 apps/mac        Tauri 2 shell for the Mac app
-ios/            Swift package TallyKit + app entry point
+ios/            Swift package PaceKit + app entry point
 packages/core   Data model, progress engine, JSON import/export, ordering
 packages/store  App model, undo/redo, IndexedDB and SQLite stores, sync controller
 packages/sync   Sync engine and the Supabase adapter
@@ -148,7 +148,7 @@ supabase/       Database migration
 schema/         JSON Schema, sample project, fixtures shared with Swift
 scripts/        db:migrate, sync:doctor, ios:config
 docs/           Research, spec, architecture, design system, setup guide
-design/         Interactive design prototype
+design/         Interactive design prototype, and the logo masters (design/brand)
 ```
 
 ## Commands
@@ -161,6 +161,7 @@ design/         Interactive design prototype
 | `npm run sync:doctor` | Check your Supabase project from the outside |
 | `npm run db:migrate` | Apply `supabase/migrations/*.sql` using `DATABASE_URL` |
 | `npm run ios:config` | Generate the iPhone app's settings from `.env` |
+| `npm run icons` | Regenerate every app icon from the logo in `design/brand/` (macOS) |
 
 ## Further reading
 

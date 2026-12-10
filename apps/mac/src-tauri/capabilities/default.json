@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the Tally window is allowed to do: normal window behaviour, drag the window by the toolbar, and save a file the user picked in the save panel.",
+  "description": "What the Pace window is allowed to do: normal window behaviour, drag the window by the toolbar, and save a file the user picked in the save panel.",
   "windows": ["main"],
   "permissions": [
     "core:default",

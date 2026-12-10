@@ -1,6 +1,6 @@
 # 02 · Product spec
 
-> Working title: **Tally** (placeholder). Status: draft for review, v0.1.
+> Working title: **Pace** (placeholder). Status: draft for review, v0.1.
 
 ## 1. Vision
 
@@ -85,7 +85,7 @@ Teams / sharing / comments · per-field conflict resolution · reminders and not
 - Format details: [03 · data model](03-data-model-and-json.md).
 
 ### US-5 Export
-- `⌘⇧E` / **Export JSON…** saves `<project-name>.tally.json`. Exporting then importing gives an identical tree (names, order, descriptions, done states, dates, tags).
+- `⌘⇧E` / **Export JSON…** saves `<project-name>.pace.json`. Exporting then importing gives an identical tree (names, order, descriptions, done states, dates, tags).
 
 ### US-6 Dashboard
 - Per-project dashboard with the widgets in §6, all computed from the task tree.
@@ -199,5 +199,5 @@ See [05 · design system](05-design-system.md) and `design/prototype/`.
 1. **Title vs short description**: OK with title + short + long on tasks (see §2)?
 2. **Progress weighting:** default is *every leaf counts equally*. A branch with 20 leaves outweighs one with 2. Alternative: each top-level section counts equally. I recommend leaf-weighted, with a per-project switch later.
 3. **Mac app:** Tauri (shared UI, small, recommended) or fully native SwiftUI (second codebase)? See [04 · architecture](04-architecture.md).
-4. **Name:** keep "Tally" or pick another?
+4. **Name:** keep "Pace" or pick another?
 5. ~~Sync?~~ **Answered:** yes, through Supabase, plus a minimal iOS app. The new questions are in [06](06-sync-and-ios.md) §10.

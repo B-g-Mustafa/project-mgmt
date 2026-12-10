@@ -1,19 +1,19 @@
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
-import { IndexedDbStore, Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { IndexedDbStore, Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { resetUI, ui } from '../src/ui';
 
 async function mount(store: MemoryStore | IndexedDbStore = new MemoryStore()) {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  const tally = await Tally.open({ store });
+  const pace = await Pace.open({ store });
   const user = userEvent.setup();
-  const view = render(<TallyProvider value={tally}><App /></TallyProvider>);
-  return { tally, user, store, ...view };
+  const view = render(<PaceProvider value={pace}><App /></PaceProvider>);
+  return { pace, user, store, ...view };
 }
 const treeTitles = () => within(screen.getByRole('tree', { name: 'Tasks' })).getAllByRole('treeitem').map(r => [r.getAttribute('aria-level'), r.querySelector('.title')?.textContent]);
 
@@ -27,9 +27,9 @@ beforeEach(() => { document.body.dataset.sidebar = 'open'; });
 
 describe('creating a project and tasks from the keyboard', () => {
   it('Enter in the dialog creates the project and puts the cursor in the first task row', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'Garage cleanup');
-    expect(tally.projectList().map(x => x.project.name)).toEqual(['Garage cleanup']);
+    expect(pace.projectList().map(x => x.project.name)).toEqual(['Garage cleanup']);
     expect(await screen.findByRole('heading', { name: /Garage cleanup/ })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByLabelText('New task title'));
   });
@@ -65,10 +65,10 @@ describe('creating a project and tasks from the keyboard', () => {
   });
 
   it('blank titles are never created', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('{Enter}');                         // empty draft + Enter just stops
-    expect(tally.workspace.allTasks()).toHaveLength(0);
+    expect(pace.workspace.allTasks()).toHaveLength(0);
     expect(screen.queryByLabelText('New task title')).toBeNull();
   });
 });
@@ -91,54 +91,54 @@ describe('ticking and progress', () => {
   });
 
   it('Space ticks the selected row and ⌘Z undoes it', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('only{Enter}{Escape}');
     await user.click(screen.getByText('only'));
     await user.keyboard(' ');
-    expect(tally.workspace.projectCounts(tally.projectList()[0]!.project.id)).toEqual({ done: 1, total: 1 });
+    expect(pace.workspace.projectCounts(pace.projectList()[0]!.project.id)).toEqual({ done: 1, total: 1 });
     await user.keyboard('{Control>}z{/Control}');
-    expect(tally.workspace.projectCounts(tally.projectList()[0]!.project.id)).toEqual({ done: 0, total: 1 });
+    expect(pace.workspace.projectCounts(pace.projectList()[0]!.project.id)).toEqual({ done: 0, total: 1 });
   });
 });
 
 describe('editing', () => {
   it('double-click edits a title; an empty title is refused and the old one kept', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('first{Enter}{Escape}');
     await user.dblClick(screen.getByText('first'));
     const input = screen.getByLabelText('Task title') as HTMLInputElement;
     await user.clear(input); await user.keyboard('{Enter}');
-    expect(tally.workspace.allTasks()[0]!.title).toBe('first');
+    expect(pace.workspace.allTasks()[0]!.title).toBe('first');
     await user.dblClick(screen.getByText('first'));
     await user.clear(screen.getByLabelText('Task title')); await user.keyboard('renamed{Escape}');
-    expect(tally.workspace.allTasks()[0]!.title).toBe('first');                       // Esc cancels
+    expect(pace.workspace.allTasks()[0]!.title).toBe('first');                       // Esc cancels
     await user.dblClick(screen.getByText('first'));
     await user.clear(screen.getByLabelText('Task title')); await user.keyboard('renamed{Enter}{Escape}');
-    expect(tally.workspace.allTasks()[0]!.title).toBe('renamed');
+    expect(pace.workspace.allTasks()[0]!.title).toBe('renamed');
   });
 
   it('inspector fields save on blur and undo reverts them', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('task{Enter}{Escape}');
     await user.click(screen.getByText('task'));
     const d = await screen.findByLabelText(/^Description/);
     await user.type(d, 'some *details*'); await user.tab();
-    expect(tally.workspace.allTasks()[0]!.description).toBe('some *details*');
+    expect(pace.workspace.allTasks()[0]!.description).toBe('some *details*');
     await user.click(screen.getByRole('button', { name: 'high' }));
-    expect(tally.workspace.allTasks()[0]!.priority).toBe(3);
+    expect(pace.workspace.allTasks()[0]!.priority).toBe(3);
     await user.click(document.body);
     await user.keyboard('{Control>}z{/Control}');
-    expect(tally.workspace.allTasks()[0]!.priority).toBe(0);
+    expect(pace.workspace.allTasks()[0]!.priority).toBe(0);
   });
 
   it('descriptions are escaped: HTML in a project description never becomes markup', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('{Escape}');
-    tally.updateProject(tally.projectList()[0]!.project.id, { longDescription: '<img src=x onerror="window.__pwned=1"> **bold**' });
+    pace.updateProject(pace.projectList()[0]!.project.id, { longDescription: '<img src=x onerror="window.__pwned=1"> **bold**' });
     await user.click(await screen.findByText('About this project'));
     expect(document.querySelector('.md img')).toBeNull();
     expect(document.querySelector('.md')!.textContent).toContain('<img src=x');
@@ -149,23 +149,23 @@ describe('editing', () => {
 
 describe('delete, undo, toast', () => {
   it('deleting a group offers Undo in the toast', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'P');
     await user.keyboard('G{Enter}a{Tab}{Enter}b{Enter}{Escape}');
     await user.click(within(screen.getByRole('tree', { name: 'Tasks' })).getByText('G'));
     await user.keyboard('{Backspace}');
-    expect(tally.workspace.allTasks()).toHaveLength(0);
+    expect(pace.workspace.allTasks()).toHaveLength(0);
     const toast = screen.getByRole('status');
     expect(toast.textContent).toMatch(/Deleted “G” and 2 tasks inside/);
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    expect(tally.workspace.allTasks()).toHaveLength(3);
+    expect(pace.workspace.allTasks()).toHaveLength(3);
   });
 });
 
 describe('import', () => {
   const good = JSON.stringify({ schemaVersion: 1, project: { name: 'Imported', tasks: [{ title: 'a', subtasks: [{ title: 'b', done: true }, { title: 'c' }] }] } });
   it('shows problems with paths, blocks import, then imports a fixed file', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await user.keyboard('{Control>}{Shift>}i{/Shift}{/Control}');
     const box = await screen.findByLabelText('JSON');
     await user.click(box); await user.paste('{"schemaVersion":1,"project":{"tasks":[{"title":"x","priority":"urgent"}]}}');
@@ -175,7 +175,7 @@ describe('import', () => {
     await user.clear(box); await user.click(box); await user.paste(good);
     expect(await screen.findByText(/Ready to import · 1 project · 3 tasks \(2 to tick\)/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Import project' }));
-    expect(tally.projectList().map(x => x.project.name)).toEqual(['Imported']);
+    expect(pace.projectList().map(x => x.project.name)).toEqual(['Imported']);
     expect(await screen.findByRole('heading', { name: /Imported/ })).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Imported progress' }).getAttribute('aria-valuenow')).toBe('50');
   });
@@ -193,7 +193,7 @@ describe('sidebar, theme, palette', () => {
     const btn = screen.getByRole('button', { name: 'Hide sidebar' });
     await user.click(btn);
     expect(document.body.dataset.sidebar).toBe('closed');
-    expect(localStorage.getItem('tally.sidebar')).toBe('closed');
+    expect(localStorage.getItem('pace.sidebar')).toBe('closed');
     expect(screen.getByRole('button', { name: 'Show sidebar' }).getAttribute('aria-expanded')).toBe('false');
     await user.keyboard('{Control>}\\{/Control}');
     expect(document.body.dataset.sidebar).toBe('open');
@@ -204,11 +204,11 @@ describe('sidebar, theme, palette', () => {
     const before = document.body.dataset.theme;
     await user.click(screen.getByRole('button', { name: /theme/i }));
     expect(document.body.dataset.theme).not.toBe(before);
-    expect(localStorage.getItem('tally.theme')).toBe(document.body.dataset.theme);
+    expect(localStorage.getItem('pace.theme')).toBe(document.body.dataset.theme);
   });
 
   it('⌘K finds a task and jumps to it', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'Alpha');
     await user.keyboard('needle task{Enter}{Escape}');
     await act(async () => { ui.set({ view: 'home', projectId: null }); });
@@ -216,20 +216,20 @@ describe('sidebar, theme, palette', () => {
     await user.type(await screen.findByLabelText('Search'), 'needle');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByRole('heading', { name: /Alpha/ })).toBeTruthy());
-    expect(ui.get().selectedId).toBe(tally.workspace.allTasks()[0]!.id);
+    expect(ui.get().selectedId).toBe(pace.workspace.allTasks()[0]!.id);
   });
 
   it('nested projects: a subproject rolls into its parent and shows in the sidebar list', async () => {
-    const { user, tally } = await mount();
+    const { user, pace } = await mount();
     await newProject(user, 'Parent'); await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Add subproject' }));
     await user.type(await screen.findByLabelText(/^Name/), 'Child');
-    expect((screen.getByLabelText(/^Parent project/) as HTMLSelectElement).value).toBe(tally.projectList()[0]!.project.id);
+    expect((screen.getByLabelText(/^Parent project/) as HTMLSelectElement).value).toBe(pace.projectList()[0]!.project.id);
     await user.keyboard('{Enter}');
     await user.keyboard('leaf{Enter}{Escape}');
-    const [parent, child] = tally.projectList().map(x => x.project);
+    const [parent, child] = pace.projectList().map(x => x.project);
     expect(child!.parentId).toBe(parent!.id);
-    expect(tally.workspace.projectCounts(parent!.id)).toEqual({ done: 0, total: 1 });
+    expect(pace.workspace.projectCounts(parent!.id)).toEqual({ done: 0, total: 1 });
     const list = within(screen.getByRole('list', { name: 'Projects' }));
     expect(list.getAllByRole('listitem').map(x => x.textContent?.replace(/\d+%$/, ''))).toEqual(['Parent', 'Child']);
   });
@@ -237,16 +237,16 @@ describe('sidebar, theme, palette', () => {
 
 describe('moving a project to another parent', () => {
   it('the edit dialog lists only valid parents and re-parents on save', async () => {
-    const { user, tally } = await mount();
-    const a = tally.createProject({ name: 'A' }), b = tally.createProject({ name: 'B' }), c = tally.createProject({ name: 'C', parentId: a.id });
+    const { user, pace } = await mount();
+    const a = pace.createProject({ name: 'A' }), b = pace.createProject({ name: 'B' }), c = pace.createProject({ name: 'C', parentId: a.id });
     await act(async () => { ui.set({ view: 'outline', projectId: a.id }); });
     await user.click(screen.getByRole('button', { name: 'Edit project' }));
     const sel = await screen.findByLabelText(/^Parent project/) as HTMLSelectElement;
     expect([...sel.options].map(o => o.textContent?.trim())).toEqual(['None (top level)', 'B']);   // not A itself, not its child C
     await user.selectOptions(sel, b.id);
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(tally.workspace.getProject(a.id)!.parentId).toBe(b.id);
-    expect(tally.projectPath(c.id).map(p => p.name)).toEqual(['B', 'A', 'C']);
+    expect(pace.workspace.getProject(a.id)!.parentId).toBe(b.id);
+    expect(pace.projectPath(c.id).map(p => p.name)).toEqual(['B', 'A', 'C']);
   });
 });
 
@@ -258,14 +258,14 @@ describe('persistence', () => {
     await newProject(a.user, 'Persisted');
     await a.user.keyboard('one{Enter}two{Enter}{Escape}');
     await a.user.click(screen.getByRole('checkbox', { name: 'Done: one' }));
-    await a.tally.flush();
+    await a.pace.flush();
     a.unmount(); store1.close();
 
     const store2 = await IndexedDbStore.open('app', factory);
-    const tally = await Tally.open({ store: store2 });
+    const pace = await Pace.open({ store: store2 });
     resetUI();
-    ui.set({ view: 'outline', projectId: tally.projectList()[0]!.project.id });
-    render(<TallyProvider value={tally}><App /></TallyProvider>);
+    ui.set({ view: 'outline', projectId: pace.projectList()[0]!.project.id });
+    render(<PaceProvider value={pace}><App /></PaceProvider>);
     expect(await screen.findByText('1 of 2 tasks')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Done: one' }).getAttribute('aria-checked')).toBe('true');
   });

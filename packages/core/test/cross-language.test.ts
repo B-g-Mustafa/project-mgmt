@@ -4,7 +4,7 @@ import { generateKeyBetween } from 'fractional-indexing';
 import { describe, expect, it } from 'vitest';
 import { normIso } from '../src';
 
-// These two files are ALSO read by the Swift port's tests (ios/TallyKit). If one language changes behaviour, the other fails.
+// These two files are ALSO read by the Swift port's tests (ios/PaceKit). If one language changes behaviour, the other fails.
 const dir = join(__dirname, '../../../schema/fixtures');
 const read = <T>(f: string): T => JSON.parse(readFileSync(join(dir, f), 'utf8')) as T;
 

@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { resetUI, ui } from '../src/ui';
 import { VIRTUAL_THRESHOLD } from '../src/virtual';
 
@@ -18,13 +18,13 @@ beforeEach(() => {
 
 async function open(n: number) {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  const tally = await Tally.open({ store: new MemoryStore() });
-  const r = tally.importJson(JSON.stringify({ schemaVersion: 1, project: { name: 'Big', tasks: Array.from({ length: n }, (_, i) => ({ title: `T${i}` })) } }));
+  const pace = await Pace.open({ store: new MemoryStore() });
+  const r = pace.importJson(JSON.stringify({ schemaVersion: 1, project: { name: 'Big', tasks: Array.from({ length: n }, (_, i) => ({ title: `T${i}` })) } }));
   ui.set({ view: 'outline', projectId: r.rootProjectIds[0]!, inspector: false });
-  render(<TallyProvider value={tally}><App /></TallyProvider>);
+  render(<PaceProvider value={pace}><App /></PaceProvider>);
   const pane = document.querySelector('.pane') as HTMLElement;
   Object.defineProperty(pane, 'scrollTop', { configurable: true, get: () => scrollTop, set: v => { scrollTop = v; } });
-  return { tally, pane };
+  return { pace, pane };
 }
 const titles = () => [...document.querySelectorAll('[role=treeitem] .title')].map(e => e.textContent!);
 const scrollTo = async (pane: HTMLElement, top: number) => { scrollTop = top; fireEvent.scroll(pane); };
@@ -55,25 +55,25 @@ describe('long outlines are windowed', () => {
   });
 
   it('selecting a row that is far off screen scrolls it into view', async () => {
-    const { tally } = await open(2000);
-    const target = tally.workspace.rootTasks(ui.get().projectId!)[1500]!;
+    const { pace } = await open(2000);
+    const target = pace.workspace.rootTasks(ui.get().projectId!)[1500]!;
     await act(async () => { ui.set({ selectedId: target.id }); });
     await waitFor(() => expect(titles()).toContain('T1500'));
     expect(scrollTop).toBeGreaterThan(36 * 1400);
   });
 
   it('ticking works in a windowed list and survives scrolling away and back', async () => {
-    const { tally, pane } = await open(2000);
+    const { pace, pane } = await open(2000);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Done: T3' }));
-    expect(tally.workspace.projectCounts(ui.get().projectId!)).toEqual({ done: 1, total: 2000 });
+    expect(pace.workspace.projectCounts(ui.get().projectId!)).toEqual({ done: 1, total: 2000 });
     await scrollTo(pane, 36 * 1200); await waitFor(() => expect(titles()).toContain('T1200'));
     await scrollTo(pane, 0); await waitFor(() => expect(titles()).toContain('T3'));
     expect(screen.getByRole('checkbox', { name: 'Done: T3' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('adding a task at the end of a long list brings the new input into view', async () => {
-    const { tally } = await open(1000);
-    const last = tally.workspace.rootTasks(ui.get().projectId!).at(-1)!;
+    const { pace } = await open(1000);
+    const last = pace.workspace.rootTasks(ui.get().projectId!).at(-1)!;
     await act(async () => { ui.set({ draft: { projectId: ui.get().projectId!, parentId: null, afterId: last.id } }); });
     await waitFor(() => expect(screen.getByLabelText('New task title')).toBeTruthy());
   });

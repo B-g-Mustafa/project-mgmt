@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes schema/fixtures/order-keys.json and timestamps.json: expected outputs of the TypeScript implementations,
-// which the Swift port (ios/TallyKit) must reproduce exactly. Deterministic; re-run only when behaviour is meant to change.
+// which the Swift port (ios/PaceKit) must reproduce exactly. Deterministic; re-run only when behaviour is meant to change.
 //   node scripts/make-swift-fixtures.mjs
 import { writeFileSync } from 'node:fs';
 import { generateKeyBetween } from 'fractional-indexing';

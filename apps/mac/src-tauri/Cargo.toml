@@ -1,12 +1,12 @@
 [package]
-name = "tally"
+name = "pace"
 version = "0.1.0"
-description = "Tally: a project tracker where progress rolls up by itself"
+description = "Pace: a project tracker where progress rolls up by itself"
 edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "tally_lib"
+name = "pace_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

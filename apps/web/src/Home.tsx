@@ -1,17 +1,17 @@
-import { metrics } from '@tally/core';
+import { metrics } from '@pace/core';
 import sampleJson from '../../../schema/sample-project.json?raw';
-import { dayDiff } from '@tally/core';
-import { useTally } from './context';
+import { dayDiff } from '@pace/core';
+import { usePace } from './context';
 import { fmtY, pct, today } from './format';
 import { Icon, Ring } from './icons';
 import { backupDue, backupNow, daysSince, noteDataExists, readBackupState, snoozeBackup } from './backup';
 import { openProject, toast, ui, useUI } from './ui';
 import { useState } from 'react';
-import { sections } from '@tally/core';
+import { sections } from '@pace/core';
 
 export function Home() {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const showArchived = useUI(s => s.showArchived);
   const allTops = ws.subprojects(null);
   const archived = allTops.filter(p => p.status === 'archived');
@@ -22,7 +22,7 @@ export function Home() {
       <p>A project is a tree of tasks. Tick them off and every branch shows its own progress.</p>
       <div className="acts"><button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} />New project</button>
         <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Import JSON</button>
-        <button className="btn" onClick={() => { const r = tally.importJson(sampleJson); if (r.ok) { openProject(r.rootProjectIds[0]!); toast('Loaded the sample project', true); } }}>Try a sample</button></div>
+        <button className="btn" onClick={() => { const r = pace.importJson(sampleJson); if (r.ok) { openProject(r.rootProjectIds[0]!); toast('Loaded the sample project', true); } }}>Try a sample</button></div>
       <p style={{ fontSize: 12.5 }}>Tip: drop a .json file anywhere on this window.</p></div>
   );
   noteDataExists(Date.now());
@@ -55,16 +55,16 @@ export function Home() {
 
 /** "It has been a while since your last backup." Dismissible for a week. */
 function BackupNudge() {
-  const tally = useTally();
+  const pace = usePace();
   const [, rerender] = useState(0);
   const now = Date.now(), st = readBackupState();
-  if (!backupDue(st, now, tally.projectList().length > 0)) return null;
+  if (!backupDue(st, now, pace.projectList().length > 0)) return null;
   const d = daysSince(st, now);
   return (
     <div className="banner" role="status" style={{ maxWidth: 1100 }}>
       {d === null ? 'You have not backed up your projects yet.' : `It has been ${d} days since your last backup.`}
       <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-        <button className="btn" onClick={() => { void backupNow(tally).then(() => rerender(n => n + 1)); }}>Back up now</button>
+        <button className="btn" onClick={() => { void backupNow(pace).then(() => rerender(n => n + 1)); }}>Back up now</button>
         <button className="btn ghost" onClick={() => { snoozeBackup(Date.now()); rerender(n => n + 1); }}>Remind me in a week</button>
       </span>
     </div>

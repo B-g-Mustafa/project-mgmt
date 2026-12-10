@@ -1,7 +1,7 @@
 // Everything that only exists inside the Mac app (a Tauri window). In a normal browser none of this runs and
 // none of the @tauri-apps packages are downloaded: they are imported on demand.
-import { SqlLocalStore, type SqlDriver, type SqlStatement, type SqlValue } from '@tally/store';
-import type { LocalStore } from '@tally/sync';
+import { SqlLocalStore, type SqlDriver, type SqlStatement, type SqlValue } from '@pace/store';
+import type { LocalStore } from '@pace/sync';
 
 export type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 

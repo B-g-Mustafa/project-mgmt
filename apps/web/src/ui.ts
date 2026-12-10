@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Where the user is and what they are doing. Data lives in Tally; this is only view state. */
+/** Where the user is and what they are doing. Data lives in Pace; this is only view state. */
 export interface Draft { projectId: string; parentId: string | null; afterId: string | null }
 export type Modal =
   | null
@@ -36,14 +36,14 @@ export interface UIState {
 }
 
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
-export const hasSavedTheme = (): boolean => read('tally.theme') !== null;
+export const hasSavedTheme = (): boolean => read('pace.theme') !== null;
 export const write = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* storage unavailable: fine */ } };
 
 function initial(): UIState {
-  const theme = (read('tally.theme') as 'light' | 'dark' | null) ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const theme = (read('pace.theme') as 'light' | 'dark' | null) ?? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   return {
     view: 'home', projectId: null, selectedId: null, editingId: null, draft: null, focusId: null, query: '', showArchived: false, show: 'all', tag: null, highOnly: false,
-    inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('tally.sidebar') !== 'closed', theme, modal: null, toast: null, dragId: null, dropOver: null, dropZone: null,
+    inspector: typeof innerWidth === 'number' ? innerWidth >= 1100 : true, sidebar: read('pace.sidebar') !== 'closed', theme, modal: null, toast: null, dragId: null, dropOver: null, dropZone: null,
   };
 }
 
@@ -71,8 +71,8 @@ export function toast(msg: string, undo = false): void {
 }
 export const dismissToast = () => ui.set({ toast: null });
 
-export function setSidebar(open: boolean): void { ui.set({ sidebar: open }); write('tally.sidebar', open ? 'open' : 'closed'); }
-export function setTheme(theme: 'light' | 'dark'): void { ui.set({ theme }); write('tally.theme', theme); }
+export function setSidebar(open: boolean): void { ui.set({ sidebar: open }); write('pace.sidebar', open ? 'open' : 'closed'); }
+export function setTheme(theme: 'light' | 'dark'): void { ui.set({ theme }); write('pace.theme', theme); }
 
 /** Navigation helpers. */
 export const clearFilters = () => ui.set({ query: '', show: 'all', tag: null, highOnly: false });

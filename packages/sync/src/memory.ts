@@ -1,4 +1,4 @@
-import { normIso, toProjectRow, toTaskRow, type Project, type ProjectRow, type Task, type TaskRow } from '@tally/core';
+import { normIso, toProjectRow, toTaskRow, type Project, type ProjectRow, type Task, type TaskRow } from '@pace/core';
 import type { LocalStore, RowKey, Table } from './types';
 
 /**

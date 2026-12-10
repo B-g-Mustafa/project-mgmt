@@ -1,5 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
-import type { SyncController, SyncState } from '@tally/store';
+import type { SyncController, SyncState } from '@pace/store';
 import type { SyncConfig } from './config';
 
 export interface SyncEnv { config: SyncConfig; controller: SyncController | null }

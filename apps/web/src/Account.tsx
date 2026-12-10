@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AuthError } from '@tally/sync';
+import { AuthError } from '@pace/sync';
 import { Icon } from './icons';
 import { Frame, close } from './Modals';
 import { backupNow, daysSince, readBackupState } from './backup';
-import { useTally } from './context';
+import { usePace } from './context';
 import { useSync } from './sync/context';
 import { ui } from './ui';
-import type { SyncState } from '@tally/store';
+import type { SyncState } from '@pace/store';
 
 /** What the pill and the dialog say about the sync state, in plain words. */
 export function describe(state: SyncState | null, configured: boolean): { label: string; tone: 'off' | 'ok' | 'busy' | 'warn' } {
@@ -32,14 +32,14 @@ export function SyncPill() {
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
 
 function YourData() {
-  const tally = useTally();
-  const has = tally.projectList().length > 0, d = daysSince(readBackupState(), Date.now());
+  const pace = usePace();
+  const has = pace.projectList().length > 0, d = daysSince(readBackupState(), Date.now());
   return (
     <section aria-labelledby="yd" style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
       <h3 id="yd" style={{ margin: '0 0 6px', fontSize: 14 }}>Your data</h3>
       <p className="minfo" style={{ marginTop: 0 }}>{d === null ? 'You have not made a backup yet.' : d === 0 ? 'Last backup: today.' : `Last backup: ${d} day${d === 1 ? '' : 's'} ago.`} A backup is one file with every project; keep it somewhere safe. Syncing is not a backup: a deletion syncs too.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn" disabled={!has} onClick={() => { void backupNow(tally).then(() => ui.set({ modal: { kind: 'account' } })); }}><Icon name="download" size={14} />Back up everything</button>
+        <button className="btn" disabled={!has} onClick={() => { void backupNow(pace).then(() => ui.set({ modal: { kind: 'account' } })); }}><Icon name="download" size={14} />Back up everything</button>
         <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Restore from a backup…</button>
       </div>
     </section>

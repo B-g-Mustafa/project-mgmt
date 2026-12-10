@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/tally/project.schema.json",
-  "title": "Tally project file",
-  "description": "A Tally project file. Contains one project (`project`) or several (`projects`). Tasks nest to any depth through `subtasks`. Progress is never stored: it is derived from the done state of leaf tasks.",
+  "$id": "https://example.com/pace/project.schema.json",
+  "title": "Pace project file",
+  "description": "A Pace project file. Contains one project (`project`) or several (`projects`). Tasks nest to any depth through `subtasks`. Progress is never stored: it is derived from the done state of leaf tasks.",
   "type": "object",
   "required": ["schemaVersion"],
   "additionalProperties": false,

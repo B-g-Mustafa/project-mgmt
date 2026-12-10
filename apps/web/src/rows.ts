@@ -1,4 +1,4 @@
-import { dayDiff, type Counts, type Task, type Workspace } from '@tally/core';
+import { dayDiff, type Counts, type Task, type Workspace } from '@pace/core';
 import { today } from './format';
 import { ui } from './ui';
 

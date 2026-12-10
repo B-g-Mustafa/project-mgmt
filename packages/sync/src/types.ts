@@ -1,4 +1,4 @@
-import type { Mutation, Project, ProjectRow, Task, TaskRow } from '@tally/core';
+import type { Mutation, Project, ProjectRow, Task, TaskRow } from '@pace/core';
 
 export type Table = 'projects' | 'tasks';
 

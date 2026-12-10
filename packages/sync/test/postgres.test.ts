@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import type { ProjectRow, TaskRow } from '@tally/core';
+import type { ProjectRow, TaskRow } from '@pace/core';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

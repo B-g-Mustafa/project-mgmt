@@ -1,11 +1,11 @@
 import { isNative } from '../native';
-import { SupabaseAuth, SupabaseRemote, type SyncBackend } from '@tally/sync';
+import { SupabaseAuth, SupabaseRemote, type SyncBackend } from '@pace/sync';
 
 export type Env = Record<string, string | undefined>;
 
 /**
  * A sync backend the app can be configured to use. To add another service (your own server, Firebase, PocketBase...):
- *  1. implement `SyncRemote` and `AuthProvider` from `@tally/sync` (see docs/06-sync-and-ios.md),
+ *  1. implement `SyncRemote` and `AuthProvider` from `@pace/sync` (see docs/06-sync-and-ios.md),
  *  2. add an entry here with the VITE_ variables it needs,
  *  3. set VITE_SYNC_PROVIDER and those variables in `.env`.
  * Nothing else in the app knows which backend is in use.

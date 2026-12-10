@@ -1,5 +1,5 @@
 {
-  "name": "@tally/web",
+  "name": "@pace/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "@tally/core": "*",
-    "@tally/store": "*",
-    "@tally/sync": "*",
+    "@pace/core": "*",
+    "@pace/store": "*",
+    "@pace/sync": "*",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",

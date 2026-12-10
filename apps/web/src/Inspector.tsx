@@ -1,14 +1,14 @@
-import type { Priority } from '@tally/core';
+import type { Priority } from '@pace/core';
 import { removeTask, safe } from './actions';
-import { useTally } from './context';
+import { usePace } from './context';
 import { fmt, pct } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
 import { visibleRows } from './rows';
 import { ui, useUI } from './ui';
 
 export function Inspector() {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const id = useUI(s => s.selectedId), focusId = useUI(s => s.focusId), query = useUI(s => s.query);
   const t = id ? ws.getTask(id) : undefined;
   if (!t) return <div className="noinsp"><Icon name="inspector" size={28} /><p>Select a task to see and edit its details.</p></div>;
@@ -16,7 +16,7 @@ export function Inspector() {
   const crumbs = [project.name, ...ws.ancestors(t.id).reverse().map(a => a.title)];
   const counts = ws.taskCounts(t.id);
   const kids = ws.childTasks(t.id);
-  const edit = (patch: Parameters<typeof tally.updateTask>[1], key: string) => safe(() => { tally.updateTask(t.id, patch, key); return true; });
+  const edit = (patch: Parameters<typeof pace.updateTask>[1], key: string) => safe(() => { pace.updateTask(t.id, patch, key); return true; });
   const k = t.id;   // text inputs are uncontrolled and remount only when THEIR value or the selection changes (so undo shows up, typing is never interrupted)
   const blurTitle = (e: React.FocusEvent<HTMLInputElement>) => { const v = e.currentTarget.value.trim(); if (!v) { e.currentTarget.value = t.title; return; } if (v !== t.title && !edit({ title: v }, 'title')) e.currentTarget.value = t.title; };
   return (
@@ -48,7 +48,7 @@ export function Inspector() {
       <div className="iactions">
         <button className="btn" onClick={() => ui.set({ draft: { projectId: t.projectId, parentId: t.id, afterId: kids.at(-1)?.id ?? null }, editingId: null })}><Icon name="plus" size={14} />Add subtask<span className="kbd" style={{ marginLeft: 'auto' }}>⌥↵</span></button>
         <button className="btn" onClick={() => ui.set({ focusId: t.id, selectedId: null })}><Icon name="zoom" size={14} />Focus on this task<span className="kbd" style={{ marginLeft: 'auto' }}>⌘→</span></button>
-        <button className="btn danger" onClick={() => removeTask(tally, t.id, visibleRows(ws, t.projectId, focusId, query).map(r => r.task.id))}><Icon name="trash" size={14} />Delete{kids.length ? ` with ${counts.total} tasks` : ''}<span className="kbd" style={{ marginLeft: 'auto' }}>⌫</span></button>
+        <button className="btn danger" onClick={() => removeTask(pace, t.id, visibleRows(ws, t.projectId, focusId, query).map(r => r.task.id))}><Icon name="trash" size={14} />Delete{kids.length ? ` with ${counts.total} tasks` : ''}<span className="kbd" style={{ marginLeft: 'auto' }}>⌫</span></button>
       </div>
     </>
   );

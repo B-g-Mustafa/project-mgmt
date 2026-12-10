@@ -1,4 +1,4 @@
-import { Workspace, type Mutation, type Project, type Task } from '@tally/core';
+import { Workspace, type Mutation, type Project, type Task } from '@pace/core';
 import { ManualScheduler, MemoryStore } from '../src/testing';
 import { SyncEngine, type RemoteChange, type SyncRemote, type SyncStatus } from '../src';
 

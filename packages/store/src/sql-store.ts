@@ -1,5 +1,5 @@
-import { normIso, toProjectRow, toTaskRow, type Priority, type Project, type ProjectStatus, type Task } from '@tally/core';
-import type { LocalStore, RowKey, Table } from '@tally/sync';
+import { normIso, toProjectRow, toTaskRow, type Priority, type Project, type ProjectStatus, type Task } from '@pace/core';
+import type { LocalStore, RowKey, Table } from '@pace/sync';
 
 export type SqlValue = string | number | null;
 export interface SqlStatement { sql: string; params?: SqlValue[] }
@@ -60,7 +60,7 @@ export class SqlLocalStore implements LocalStore {
 
   static async open(db: SqlDriver, migrations: readonly string[][] = SQL_MIGRATIONS): Promise<SqlLocalStore> {
     const have = Number((await db.select<{ user_version: number }>('PRAGMA user_version'))[0]?.user_version ?? 0);
-    if (have > migrations.length) throw new Error('The data on this device was written by a newer version of Tally. Update the app to open it.');
+    if (have > migrations.length) throw new Error('The data on this device was written by a newer version of Pace. Update the app to open it.');
     if (have < migrations.length) {
       // every missing step and the version bump go in one transaction: a failing step leaves the file exactly as it was
       const steps = migrations.slice(have).flat().map<SqlStatement>(sql => ({ sql }));

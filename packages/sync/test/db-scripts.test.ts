@@ -42,7 +42,7 @@ describe('applyMigrations', () => {
     const { db, query } = await fresh();
     const first = await applyMigrations({ query, dir: REAL });
     expect(first.applied).toEqual(['0001_init.sql']);
-    expect(await tables(db)).toEqual(expect.arrayContaining(['projects', 'tasks', 'tally_migrations']));
+    expect(await tables(db)).toEqual(expect.arrayContaining(['projects', 'tasks', 'pace_migrations']));
     const second = await applyMigrations({ query, dir: REAL });
     expect(second).toEqual({ applied: [], skipped: ['0001_init.sql'] });
   });
@@ -63,12 +63,12 @@ describe('applyMigrations', () => {
     await expect(applyMigrations({ query, dir })).rejects.toThrow(/002_bad\.sql failed and was rolled back/);
     const t = await tables(db);
     expect(t).toContain('ok'); expect(t).not.toContain('half'); expect(t).not.toContain('never');
-    expect((await db.query<{ name: string }>('select name from public.tally_migrations')).rows.map(r => r.name)).toEqual(['001_ok.sql']);
+    expect((await db.query<{ name: string }>('select name from public.pace_migrations')).rows.map(r => r.name)).toEqual(['001_ok.sql']);
   });
 
   it('if recording "applied" fails after the SQL ran, the SQL is rolled back too (never applied-but-unrecorded)', async () => {
     const { db, query } = await fresh();
-    const flaky = async (sql: string, params?: unknown[]) => { if (sql.includes('insert into public.tally_migrations')) throw new Error('connection lost'); return query(sql, params); };
+    const flaky = async (sql: string, params?: unknown[]) => { if (sql.includes('insert into public.pace_migrations')) throw new Error('connection lost'); return query(sql, params); };
     const dir = dirWith({ '001_a.sql': 'create table a (id int);' });
     await expect(applyMigrations({ query: flaky, dir })).rejects.toThrow(/rolled back/);
     expect(await tables(db)).not.toContain('a');

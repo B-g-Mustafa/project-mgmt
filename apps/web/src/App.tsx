@@ -6,14 +6,14 @@ import { Overlays } from './Modals';
 import { Outline } from './Outline';
 import { Sidebar, Toolbar } from './Shell';
 import { ToastView } from './Toast';
-import { useTally } from './context';
+import { usePace } from './context';
 import { handleKeydown } from './keys';
 import { hasSavedTheme, ui, useUI } from './ui';
 
 export function App() {
-  const tally = useTally();
+  const pace = usePace();
   const view = useUI(s => s.view), projectId = useUI(s => s.projectId), inspector = useUI(s => s.inspector), theme = useUI(s => s.theme), sidebar = useUI(s => s.sidebar);
-  const project = projectId ? tally.workspace.getProject(projectId) : undefined;
+  const project = projectId ? pace.workspace.getProject(projectId) : undefined;
 
   useEffect(() => { document.body.dataset.theme = theme; }, [theme]);
   // follow the operating system's light/dark setting until the user picks a theme themselves
@@ -26,17 +26,17 @@ export function App() {
   }, []);
   useEffect(() => { document.body.dataset.sidebar = sidebar ? 'open' : 'closed'; }, [sidebar]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handleKeydown(e, tally);
+    const onKey = (e: KeyboardEvent) => handleKeydown(e, pace);
     document.addEventListener('keydown', onKey);
     // if a save is still failing, ask the browser to confirm before the tab closes (otherwise the change would be lost)
-    const warn = (e: BeforeUnloadEvent) => { if (tally.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
+    const warn = (e: BeforeUnloadEvent) => { if (pace.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', warn);
     // dropping a .json file anywhere opens the import dialog with it
     const over = (e: DragEvent) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); };
     const drop = (e: DragEvent) => { const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); void f.text().then(text => ui.set({ modal: { kind: 'import', text } })); };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('keydown', onKey); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
-  }, [tally]);
+  }, [pace]);
   // the open project can disappear (deleted, undone): fall back to Home
   useEffect(() => { if (projectId && !project) ui.set({ view: 'home', projectId: null, selectedId: null, focusId: null }); }, [projectId, project]);
 

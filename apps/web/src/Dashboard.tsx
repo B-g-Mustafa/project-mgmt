@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDays, burnup, dayDiff, metrics, paceEstimate, sections, type Project, type Task } from '@tally/core';
+import { addDays, burnup, dayDiff, metrics, paceEstimate, sections, type Project, type Task } from '@pace/core';
 import { tick } from './actions';
-import { useTally } from './context';
+import { usePace } from './context';
 import { fmt, fmtY, pct, rel, today } from './format';
 import { Icon, Ring } from './icons';
 import { gotoTask } from './actions';
@@ -23,8 +23,8 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
 }
 
 function Burnup({ project }: { project: Project }) {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const now = today();
   const [host, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -39,7 +39,7 @@ function Burnup({ project }: { project: Project }) {
   const ticks: number[] = []; for (let v = 0; v <= yMax; v += yMax > 60 ? 20 : 10) ticks.push(v);
   const step = b.days <= 14 ? 2 : b.days <= 90 ? 7 : 30;          // tick spacing suited to the range
   const xs: number[] = []; for (let i = 0; i <= b.days; i += step) if (i === 0 || b.days - i >= Math.min(8, step)) xs.push(i);
-  const mt = metrics(ws, project.id, now), pace = paceEstimate(mt, burnup(ws, project.id, now).days, now);   // history = the whole project, not the visible range
+  const mt = metrics(ws, project.id, now), paceInfo = paceEstimate(mt, burnup(ws, project.id, now).days, now);   // history = the whole project, not the visible range
   const hv = hover === null ? null : { i: hover, date: addDays(b.start, hover) };
   const rows: number[] = []; for (let i = 0; i < b.days; i += step) rows.push(i); rows.push(b.days);
   return (
@@ -70,7 +70,7 @@ function Burnup({ project }: { project: Project }) {
         </svg>
         {hv && <div className="tip" style={{ top: m.t + 6, left: Math.min(x(hv.i) + 14, W - 150) }}><b>{fmtY(hv.date)}</b><br /><i style={{ background: 'var(--s1)' }} />Done {b.done[hv.i]}<br /><i style={{ background: 'var(--s2)' }} />Scope {b.scope[hv.i]}<br />Remaining {b.scope[hv.i]! - b.done[hv.i]!}</div>}
       </div>
-      {pace && <p className="pace">At the last-4-week pace ({pace.perWeek.toFixed(1)} tasks a week) this finishes around {fmtY(pace.finish)}{project.dueDate ? `; it is due ${fmtY(project.dueDate)}` : ''}. An estimate, not a promise.</p>}
+      {paceInfo && <p className="pace">At the last-4-week pace ({paceInfo.perWeek.toFixed(1)} tasks a week) this finishes around {fmtY(paceInfo.finish)}{project.dueDate ? `; it is due ${fmtY(project.dueDate)}` : ''}. An estimate, not a promise.</p>}
       <details className="tbl"><summary>View as table</summary>
         <table><thead><tr><th>Date</th><th>Done</th><th>Scope</th><th>Remaining</th></tr></thead>
           <tbody>{rows.map(i => <tr key={i}><td>{fmtY(addDays(b.start, i))}</td><td>{b.done[i]}</td><td>{b.scope[i]}</td><td>{b.scope[i]! - b.done[i]!}</td></tr>)}</tbody></table></details>
@@ -87,8 +87,8 @@ function DueChip({ task, now }: { task: Task; now: string }) {
 }
 
 export function Dashboard({ project }: { project: Project }) {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const now = today();
   const c = ws.projectCounts(project.id);
   if (!c.total) return <div className="empty"><Icon name="chart" size={36} /><h2>Nothing to track yet</h2><p>Add tasks in the outline and this dashboard fills in by itself.</p><div className="acts"><button className="btn primary" onClick={() => ui.set({ view: 'outline' })}>Open outline</button></div></div>;
@@ -96,8 +96,8 @@ export function Dashboard({ project }: { project: Project }) {
   const secs = sections(ws, project.id);
   const item = (t: Task, sub: string) => (
     <div className="li" key={t.id}>
-      <button className={`check ${t.done ? 'on' : ''}`} role="checkbox" aria-checked={t.done} aria-label={`Done: ${t.title}`} onClick={() => tick(tally, t.id)}><Icon name="check" size={14} className="tick" /></button>
-      <button className="tx" style={{ textAlign: 'left' }} onClick={() => gotoTask(tally, t.id)}><b>{t.title}</b><small>{sub}</small></button><DueChip task={t} now={now} />
+      <button className={`check ${t.done ? 'on' : ''}`} role="checkbox" aria-checked={t.done} aria-label={`Done: ${t.title}`} onClick={() => tick(pace, t.id)}><Icon name="check" size={14} className="tick" /></button>
+      <button className="tx" style={{ textAlign: 'left' }} onClick={() => gotoTask(pace, t.id)}><b>{t.title}</b><small>{sub}</small></button><DueChip task={t} now={now} />
     </div>
   );
   return (
@@ -114,8 +114,8 @@ export function Dashboard({ project }: { project: Project }) {
           <section className="card c-strip" aria-label="Status"><h2>Status</h2>
             <div className="stats4">
               <div className="stat"><b>{c.done}</b><span>Done</span></div><div className="stat"><b>{c.total - c.done}</b><span>Remaining</span></div>
-              <button className="stat over" disabled={!m.overdue.length} onClick={() => m.overdue[0] && gotoTask(tally, m.overdue[0].id)}><b>{m.overdue.length}</b><span><Icon name="alert" size={13} />Overdue</span></button>
-              <button className="stat soon" disabled={!m.dueSoon.length} onClick={() => m.dueSoon[0] && gotoTask(tally, m.dueSoon[0].id)}><b>{m.dueSoon.length}</b><span><Icon name="clock" size={13} />Due in 7 days</span></button>
+              <button className="stat over" disabled={!m.overdue.length} onClick={() => m.overdue[0] && gotoTask(pace, m.overdue[0].id)}><b>{m.overdue.length}</b><span><Icon name="alert" size={13} />Overdue</span></button>
+              <button className="stat soon" disabled={!m.dueSoon.length} onClick={() => m.dueSoon[0] && gotoTask(pace, m.dueSoon[0].id)}><b>{m.dueSoon.length}</b><span><Icon name="clock" size={13} />Due in 7 days</span></button>
             </div></section>
           <section className="card c-sections"><h2>Progress by section</h2>
             {secs.map(s => <button key={s.id} className="secrow" aria-label={`${s.title}: ${s.done} of ${s.total} done`} onClick={() => (s.kind === 'project' ? openProject(s.id, 'dashboard') : ui.set({ view: 'outline', focusId: s.id, selectedId: null }))}>

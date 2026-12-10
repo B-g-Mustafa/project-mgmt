@@ -1,4 +1,4 @@
-import { toTaskRow, type TaskRow } from '@tally/core';
+import { toTaskRow, type TaskRow } from '@pace/core';
 import { describe, expect, it } from 'vitest';
 import { FULL_RESYNC_AFTER_MS, PULL_OVERLAP_MS, SyncError, type SyncRemote } from '../src';
 import { FakeRemote } from '../src/testing';

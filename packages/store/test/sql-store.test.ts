@@ -1,10 +1,10 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Project, Task } from '@tally/core';
-import { FakeAuth, FakeRemote, ManualScheduler } from '@tally/sync/testing';
+import type { Project, Task } from '@pace/core';
+import { FakeAuth, FakeRemote, ManualScheduler } from '@pace/sync/testing';
 import { describe, expect, it } from 'vitest';
-import { SQL_MIGRATIONS, SqlLocalStore, SyncController, Tally } from '../src';
+import { SQL_MIGRATIONS, SqlLocalStore, SyncController, Pace } from '../src';
 import { NodeSqliteDriver } from './helpers/node-sqlite';
 
 const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
@@ -20,7 +20,7 @@ describe('SqlLocalStore', () => {
   });
 
   it('keeps everything, queue and meta included, in a real file across closing and reopening', async () => {
-    const path = join(mkdtempSync(join(tmpdir(), 'tally-')), 'tally.db');
+    const path = join(mkdtempSync(join(tmpdir(), 'pace-')), 'pace.db');
     const a = await SqlLocalStore.open(new NodeSqliteDriver(path));
     await a.commit([proj('p1', { name: 'Kept' })], [task('t1', { title: 'Ünï "quoted" \'single\' ✓; DROP TABLE tasks;--', tags: ['a', 'b'], done: true, completedAt: '2026-12-02T00:00:00.000Z', priority: 3, collapsed: true })]);
     await a.setMeta('cursor', 'x');
@@ -93,7 +93,7 @@ describe('SQLite schema upgrades', () => {
 
   it('a file from a newer version is refused and left alone', async () => {
     const d = new NodeSqliteDriver(); await SqlLocalStore.open(d, [...SQL_MIGRATIONS, v2]);
-    await expect(SqlLocalStore.open(d)).rejects.toThrow(/newer version of Tally/);
+    await expect(SqlLocalStore.open(d)).rejects.toThrow(/newer version of Pace/);
     expect(await userVersion(d)).toBe(2);
   });
 });
@@ -103,21 +103,21 @@ describe('a SQLite device syncing through the real engine', () => {
     const remote = new FakeRemote(); let clock = 0;
     const now = () => new Date(Date.parse('2026-12-10T10:00:00Z') + ++clock * 1000).toISOString();
     const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)); };
-    async function dev(store: SqlLocalStore | import('@tally/sync').MemoryStore) {
+    async function dev(store: SqlLocalStore | import('@pace/sync').MemoryStore) {
       const sched = new ManualScheduler(), auth = new FakeAuth({ 'me@example.com': 'u1' }); let ctrl!: SyncController;
-      const tally = await Tally.open({ store, now, onSaved: () => ctrl.noteLocalChange() });
-      ctrl = new SyncController({ store, tally, backend: { remote, auth }, scheduler: sched }); await ctrl.start();
+      const pace = await Pace.open({ store, now, onSaved: () => ctrl.noteLocalChange() });
+      ctrl = new SyncController({ store, pace, backend: { remote, auth }, scheduler: sched }); await ctrl.start();
       await ctrl.sendCode('me@example.com'); await ctrl.verifyCode('me@example.com', auth.sent.at(-1)!.code); await settle();
-      return { tally, ctrl, sched, flush: async () => { await tally.flush(); await sched.advance(900); await settle(); } };
+      return { pace, ctrl, sched, flush: async () => { await pace.flush(); await sched.advance(900); await settle(); } };
     }
-    const { MemoryStore } = await import('@tally/sync');
+    const { MemoryStore } = await import('@pace/sync');
     const mac = await dev(await SqlLocalStore.open(new NodeSqliteDriver()));
     const web = await dev(new MemoryStore());
-    const p = mac.tally.createProject({ name: 'From the Mac' }); mac.tally.addTask({ projectId: p.id, title: 'ticked' }); await mac.flush();
+    const p = mac.pace.createProject({ name: 'From the Mac' }); mac.pace.addTask({ projectId: p.id, title: 'ticked' }); await mac.flush();
     await web.ctrl.syncNow(); await settle();
-    expect(web.tally.projectList().map(x => x.project.name)).toEqual(['From the Mac']);
-    const t = web.tally.workspace.allTasks()[0]!; web.tally.toggle(t.id); await web.flush();
+    expect(web.pace.projectList().map(x => x.project.name)).toEqual(['From the Mac']);
+    const t = web.pace.workspace.allTasks()[0]!; web.pace.toggle(t.id); await web.flush();
     await mac.ctrl.syncNow(); await settle();
-    expect(mac.tally.workspace.projectCounts(p.id)).toEqual({ done: 1, total: 1 });
+    expect(mac.pace.workspace.projectCounts(p.id)).toEqual({ done: 1, total: 1 });
   });
 });

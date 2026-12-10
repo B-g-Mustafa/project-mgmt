@@ -1,5 +1,5 @@
 'use strict';
-/* Tally design prototype. Vanilla JS, no dependencies.
+/* Pace design prototype. Vanilla JS, no dependencies.
    The progress engine (annotate), the outline commands and the JSON importer here are the
    REFERENCE BEHAVIOUR for packages/core (see docs/03-data-model-and-json.md). */
 
@@ -315,7 +315,7 @@ function setSidebar(open, persist = true) {
   state.sidebar = open; document.body.dataset.sidebar = open ? 'open' : 'closed';
   const b = $('#sbtoggle'); b.setAttribute('aria-expanded', String(open)); b.setAttribute('aria-label', open ? 'Hide sidebar' : 'Show sidebar'); b.title = (open ? 'Hide' : 'Show') + ' sidebar (⌘\\)';
   if (!open && $('#sidebar').contains(document.activeElement)) b.focus();
-  if (persist) { try { localStorage.setItem('tally.sidebar', open ? 'open' : 'closed'); } catch { /* storage unavailable: fine */ } }
+  if (persist) { try { localStorage.setItem('pace.sidebar', open ? 'open' : 'closed'); } catch { /* storage unavailable: fine */ } }
   if (state.view === 'dashboard') requestAnimationFrame(drawBurn);
 }
 const toggleSidebar = () => setSidebar(!state.sidebar);
@@ -386,7 +386,7 @@ function download(name, text) { const a = document.createElement('a'); a.href = 
 function exportCurrent() {
   const p = P(); if (!p) return; const text = JSON.stringify(exportObj(p), null, 2);
   if (window.top !== window.self) { copy(text, `JSON for “${p.name}”`); return; }       // sandboxed preview frames block downloads, so copy instead
-  download(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.tally.json', text); showToast(`Exported “${p.name}” as JSON`);
+  download(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pace.json', text); showToast(`Exported “${p.name}” as JSON`);
 }
 
 const LIM = { files: 5e6, tasks: 20000, depthWarn: 32, depthErr: 64 };
@@ -486,7 +486,7 @@ const progressLine = (p, label) => `<div class="pbar"><span class="pct">${p._tot
 /* ---------- render: sidebar / toolbar ---------- */
 function renderSidebar() {
   const all = flatProjects().map(x => x.p), cur = p => p.id === state.projectId && state.view !== 'home';
-  $('#sidebar').innerHTML = `<div class="sb-inner"><div class="sb-top"><span class="brand"><i>${ic('logo', 14)}</i>Tally</span></div>
+  $('#sidebar').innerHTML = `<div class="sb-inner"><div class="sb-top"><span class="brand"><i>${ic('logo', 14)}</i>Pace</span></div>
   <button class="nav" data-act="home" ${state.view === 'home' ? 'aria-current="page"' : ''}>${ic('home')}Home</button>
   <button class="nav" data-act="palette">${ic('search')}Search<span class="kbd">⌘K</span></button>
   <div class="sb-label">Projects<button data-act="new" aria-label="New project" title="New project (⌘N)">${ic('plus', 14)}</button></div>
@@ -794,8 +794,8 @@ window.addEventListener('resize', () => { if (state.view === 'dashboard') drawBu
 const qs = new URLSearchParams(location.search);
 if (qs.get('theme')) setTheme(qs.get('theme')); if (qs.get('frame')) setFrame(qs.get('frame'));
 $('#sbtoggle').innerHTML = ic('sidebar'); $('#sbtoggle').addEventListener('click', toggleSidebar);
-let savedSidebar = null; try { savedSidebar = localStorage.getItem('tally.sidebar'); } catch { /* ignore */ }
+let savedSidebar = null; try { savedSidebar = localStorage.getItem('pace.sidebar'); } catch { /* ignore */ }
 setSidebar((qs.get('sidebar') || savedSidebar) !== 'closed', false);
 $('.app').addEventListener('transitionend', e => { if (e.target === e.currentTarget && state.view === 'dashboard') drawBurn(); });
 resetDemo(); if (qs.get('screen')) { $('#screen').value = qs.get('screen'); jump(qs.get('screen')); }
-window.tally = { state, toggle, validateImport, parseOutline, annotate, exportObj, render, jump, metrics, burnup };   // handy for debugging in the console
+window.pace = { state, toggle, validateImport, parseOutline, annotate, exportObj, render, jump, metrics, burnup };   // handy for debugging in the console

@@ -1,8 +1,8 @@
-/* Tally service worker: after one visit the app opens offline.
+/* Pace service worker: after one visit the app opens offline.
  *  - the page itself: network first (you get updates), cached copy when offline
  *  - built files (hashed names, never change): cache first, filled as they are used
  *  - anything on another origin (a Supabase server, say) and anything that is not a GET is never touched. */
-const VERSION = 'tally-v1';
+const VERSION = 'pace-v1';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', event => {

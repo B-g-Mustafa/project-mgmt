@@ -28,10 +28,10 @@ If nothing is set, the web app is simply local-only. If something is half set, t
 3. **Dashboard → Authentication**
    - **Sign In / Providers → Email**: enabled. Keep **Confirm email** on.
    - **URL Configuration**: set the **Site URL** to where the web app runs (for local development `http://localhost:5173`) and add the same address under **Redirect URLs**. The Mac and iPhone apps sign in with the code only.
-   - **Email Templates → Magic Link** (and **Confirm signup**): the default email contains only a link. The apps ask for a 6-digit code, so add `{{ .Token }}` to the template, for example `Your Tally code is {{ .Token }}`. The link keeps working in the web app.
+   - **Email Templates → Magic Link** (and **Confirm signup**): the default email contains only a link. The apps ask for a 6-digit code, so add `{{ .Token }}` to the template, for example `Your Pace code is {{ .Token }}`. The link keeps working in the web app.
    - The built-in email sender is **heavily rate-limited** (a handful of emails an hour). It is fine for trying things out; for real use set up your own SMTP under Project Settings → Authentication.
 4. `npm run sync:doctor`. It uses only the public key and checks that the project answers, email sign-in is on, new users are allowed, both tables exist and are closed to signed-out visitors.
-5. Start the web app (`npm run dev -w @tally/web`), open **Account & sync** and sign in.
+5. Start the web app (`npm run dev -w @pace/web`), open **Account & sync** and sign in.
 
 ## 3. Using a different Supabase project
 
@@ -42,7 +42,7 @@ Change the two `VITE_SUPABASE_*` values in `.env`, apply the migration to the ne
 The apps talk to the backend through two small interfaces, so another backend is an adapter, not a rewrite.
 
 **Web and Mac (TypeScript).**
-1. Implement `SyncRemote` (push and pull rows, optional realtime) and `AuthProvider` (sign-in) from `@tally/sync`, as `SupabaseRemote` and `SupabaseAuth` do.
+1. Implement `SyncRemote` (push and pull rows, optional realtime) and `AuthProvider` (sign-in) from `@pace/sync`, as `SupabaseRemote` and `SupabaseAuth` do.
 2. Add an entry to `PROVIDERS` in `apps/web/src/sync/backends.ts` with its `id`, the env variables it `required`, and a `create(env)` that returns `{ remote, auth }`.
 3. Set `VITE_SYNC_PROVIDER=<id>` and its variables in `.env`.
 
@@ -50,7 +50,7 @@ The engine, stores, screens and tests do not change. The row shapes to store are
 
 For the **Mac** app also add the new backend's origin to `connect-src` in `apps/mac/src-tauri/tauri.conf.json`, or the window will block it.
 
-**iPhone.** Implement `SyncRemote` and a sign-in client in `ios/TallyKit/Sources/TallySync`, and construct them in `AppModel(config:)`.
+**iPhone.** Implement `SyncRemote` and a sign-in client in `ios/PaceKit/Sources/PaceSync`, and construct them in `AppModel(config:)`.
 
 **Just Postgres** (no Supabase): the migration needs Supabase's `auth.users` and `auth.uid()`. Any Postgres with those two (or equivalents that map your login system's user to `auth.uid()`) can run it unchanged.
 
@@ -60,7 +60,7 @@ For the **Mac** app also add the new backend's origin to `connect-src` in `apps/
 |---|---|
 | `npm run sync:doctor` | Checks the configured Supabase project from the outside (no password needed) |
 | `npm run db:migrate` | Applies `supabase/migrations/*.sql` to `DATABASE_URL` |
-| `npm run ios:config` | Writes `ios/Config/Tally.xcconfig` from `.env` |
+| `npm run ios:config` | Writes `ios/Config/Pace.xcconfig` from `.env` |
 | `npm run ios:test` | Builds and runs the Swift tests |
 | `npm test`, `npm run typecheck` | All TypeScript tests and type checks |
 

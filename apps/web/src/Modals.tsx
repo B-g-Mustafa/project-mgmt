@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { parseProjectFile, Workspace, type Project } from '@tally/core';
+import { parseProjectFile, Workspace, type Project } from '@pace/core';
 import { exportProject, gotoTask, redo, safe, undo } from './actions';
-import { useTally } from './context';
+import { usePace } from './context';
 import { pct } from './format';
 import { Icon } from './icons';
 import { AccountDialog } from './Account';
@@ -48,7 +48,7 @@ export function Frame({ title, onClose, children, wide, footer }: { title: strin
 export const close = () => ui.set({ modal: null });
 
 function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | null }) {
-  const tally = useTally();
+  const pace = usePace();
   const [name, setName] = useState(edit?.name ?? ''), [sd, setSd] = useState(edit?.shortDescription ?? ''), [ld, setLd] = useState(edit?.longDescription ?? '');
   const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? ''), [status, setStatus] = useState(edit?.status ?? 'active');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -56,21 +56,21 @@ function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | nu
     e.preventDefault();
     if (!name.trim()) return;
     if (edit) {
-      const ok = safe(() => { tally.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, status }); if ((parent || null) !== edit.parentId) tally.moveProject(edit.id, parent || null); return true; });
+      const ok = safe(() => { pace.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, status }); if ((parent || null) !== edit.parentId) pace.moveProject(edit.id, parent || null); return true; });
       if (ok) close();
       return;
     }
-    const p = safe(() => tally.createProject({ name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, parentId: parent || null }));
+    const p = safe(() => pace.createProject({ name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, parentId: parent || null }));
     if (p) { ui.set({ modal: null, view: 'outline', projectId: p.id, selectedId: null, focusId: null, query: '', draft: { projectId: p.id, parentId: null, afterId: null }, editingId: null }); }
   };
   // a project cannot become a child of itself or of one of its own subprojects
-  const options = tally.projectList().filter(({ project }) => !edit || !tally.projectPath(project.id).some(a => a.id === edit.id));
+  const options = pace.projectList().filter(({ project }) => !edit || !pace.projectPath(project.id).some(a => a.id === edit.id));
   return (
     <form onSubmit={submit}>
       <Frame title={edit ? 'Edit project' : 'New project'} onClose={close} footer={
         <div className="mf">
           <span className="l">{edit
-            ? <button type="button" className="btn ghost" onClick={() => { if (!confirmDelete) setConfirmDelete(true); else { const n = tally.workspace.projectCounts(edit.id).total; tally.deleteProject(edit.id); ui.set({ modal: null, view: 'home', projectId: null }); toast(`Deleted “${edit.name}”${n ? ` and its ${n} tasks` : ''}`, true); } }}><Icon name="trash" size={14} />{confirmDelete ? 'Click again to delete everything inside' : 'Delete project…'}</button>
+            ? <button type="button" className="btn ghost" onClick={() => { if (!confirmDelete) setConfirmDelete(true); else { const n = pace.workspace.projectCounts(edit.id).total; pace.deleteProject(edit.id); ui.set({ modal: null, view: 'home', projectId: null }); toast(`Deleted “${edit.name}”${n ? ` and its ${n} tasks` : ''}`, true); } }}><Icon name="trash" size={14} />{confirmDelete ? 'Click again to delete everything inside' : 'Delete project…'}</button>
             : <button type="button" className="btn ghost" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} />Import from JSON instead</button>}</span>
           <button type="button" className="btn" onClick={close}>Cancel</button>
           <button className="btn primary" type="submit" disabled={!name.trim()}>{edit ? 'Save' : 'Create project'}</button>
@@ -97,7 +97,7 @@ const AI_PROMPT = 'Create a project plan as JSON that follows the attached JSON 
 async function copy(text: string, what: string) { try { await navigator.clipboard.writeText(text); toast(`${what} copied`); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
 
 function ImportDialog({ initial }: { initial: string }) {
-  const tally = useTally();
+  const pace = usePace();
   const [text, setText] = useState(initial);
   const r = useMemo(() => (text.trim() ? parseProjectFile(text) : null), [text]);
   const ok = !!r?.ok;
@@ -114,9 +114,9 @@ function ImportDialog({ initial }: { initial: string }) {
   }, [r]);
   const readFile = (f: File | undefined) => { if (f) void f.text().then(setText); };
   const doImport = () => {
-    const res = tally.importJson(text);
+    const res = pace.importJson(text);
     if (!res.ok) return;
-    openProject(res.rootProjectIds[0]!); toast(`Imported “${tally.workspace.getProject(res.rootProjectIds[0]!)?.name}”`, true);
+    openProject(res.rootProjectIds[0]!); toast(`Imported “${pace.workspace.getProject(res.rootProjectIds[0]!)?.name}”`, true);
   };
   return (
     <Frame wide title="Import from JSON" onClose={close} footer={
@@ -154,20 +154,20 @@ function Shortcuts() {
 
 interface Item { group: string; text: string; sub?: string; key?: string; run: () => void }
 function Palette() {
-  const tally = useTally();
+  const pace = usePace();
   const [q, setQ] = useState(''), [i, setI] = useState(0);
   const projectId = useUI(s => s.projectId), theme = useUI(s => s.theme), sidebar = useUI(s => s.sidebar), showArchived = useUI(s => s.showArchived);
-  const ws = tally.workspace;
+  const ws = pace.workspace;
   const items = useMemo(() => {
     const ql = q.trim().toLowerCase(), ok = (s: string) => !ql || s.toLowerCase().includes(ql), out: Item[] = [];
-    const cmds: Array<[string, string, () => void]> = [['New project…', '⌘N', () => ui.set({ modal: { kind: 'new', parentId: null } })], ['Toggle sidebar', '⌘\\', () => setSidebar(!sidebar)], ['Account & sync…', '', () => ui.set({ modal: { kind: 'account' } })], ['Import JSON…', '⌘⇧I', () => ui.set({ modal: { kind: 'import', text: '' } })], ['Keyboard shortcuts', '?', () => ui.set({ modal: { kind: 'shortcuts' } })], ['Toggle light / dark theme', '', () => setTheme(theme === 'dark' ? 'light' : 'dark')], ['Undo', '⌘Z', () => undo(tally)], ['Redo', '⌘⇧Z', () => redo(tally)]];
+    const cmds: Array<[string, string, () => void]> = [['New project…', '⌘N', () => ui.set({ modal: { kind: 'new', parentId: null } })], ['Toggle sidebar', '⌘\\', () => setSidebar(!sidebar)], ['Account & sync…', '', () => ui.set({ modal: { kind: 'account' } })], ['Import JSON…', '⌘⇧I', () => ui.set({ modal: { kind: 'import', text: '' } })], ['Keyboard shortcuts', '?', () => ui.set({ modal: { kind: 'shortcuts' } })], ['Toggle light / dark theme', '', () => setTheme(theme === 'dark' ? 'light' : 'dark')], ['Undo', '⌘Z', () => undo(pace)], ['Redo', '⌘⇧Z', () => redo(pace)]];
     cmds.push([showArchived ? 'Hide archived projects' : 'Show archived projects', '', () => ui.set({ showArchived: !showArchived })]);
-    if (projectId && ws.getProject(projectId)) cmds.unshift(['New subproject in this project…', '', () => ui.set({ modal: { kind: 'new', parentId: projectId } })], ['Show dashboard', '⌘2', () => ui.set({ view: 'dashboard' })], ['Show outline', '⌘1', () => ui.set({ view: 'outline' })], ['Export this project as JSON', '⌘⇧E', () => exportProject(tally, projectId)]);
+    if (projectId && ws.getProject(projectId)) cmds.unshift(['New subproject in this project…', '', () => ui.set({ modal: { kind: 'new', parentId: projectId } })], ['Show dashboard', '⌘2', () => ui.set({ view: 'dashboard' })], ['Show outline', '⌘1', () => ui.set({ view: 'outline' })], ['Export this project as JSON', '⌘⇧E', () => exportProject(pace, projectId)]);
     for (const [text, key, run] of cmds) if (ok(text)) out.push({ group: 'Commands', text, key, run });
-    for (const { project: p } of tally.projectList()) if (ok(p.name)) { const c = ws.projectCounts(p.id); out.push({ group: 'Projects', text: p.name, sub: [...tally.projectPath(p.id).slice(0, -1).map(a => a.name), `${pct(c.done, c.total)}%`, ...(p.status === 'active' ? [] : [p.status])].join(' · '), run: () => openProject(p.id) }); }
-    if (ql) { let n = 0; for (const t of ws.allTasks()) { if (n >= 8) break; if (t.title.toLowerCase().includes(ql)) { n++; out.push({ group: 'Tasks', text: t.title, sub: ws.getProject(t.projectId)?.name, run: () => gotoTask(tally, t.id) }); } } }
+    for (const { project: p } of pace.projectList()) if (ok(p.name)) { const c = ws.projectCounts(p.id); out.push({ group: 'Projects', text: p.name, sub: [...pace.projectPath(p.id).slice(0, -1).map(a => a.name), `${pct(c.done, c.total)}%`, ...(p.status === 'active' ? [] : [p.status])].join(' · '), run: () => openProject(p.id) }); }
+    if (ql) { let n = 0; for (const t of ws.allTasks()) { if (n >= 8) break; if (t.title.toLowerCase().includes(ql)) { n++; out.push({ group: 'Tasks', text: t.title, sub: ws.getProject(t.projectId)?.name, run: () => gotoTask(pace, t.id) }); } } }
     return out;
-  }, [q, projectId, theme, sidebar, showArchived, tally, ws]);
+  }, [q, projectId, theme, sidebar, showArchived, pace, ws]);
   const run = (it?: Item) => { if (!it) return; ui.set({ modal: null }); it.run(); };
   const listRef = useRef<HTMLDivElement>(null);
   const dlg = useRef<HTMLDivElement>(null);
@@ -191,11 +191,11 @@ function Palette() {
 }
 
 export function Overlays() {
-  const tally = useTally();
+  const pace = usePace();
   const modal: Modal = useUI(s => s.modal);
   if (!modal) return null;
   if (modal.kind === 'new') return <ProjectForm key="new" parentId={modal.parentId} />;
-  if (modal.kind === 'edit') { const p = tally.workspace.getProject(modal.id); return p ? <ProjectForm key={modal.id} edit={p} parentId={null} /> : null; }
+  if (modal.kind === 'edit') { const p = pace.workspace.getProject(modal.id); return p ? <ProjectForm key={modal.id} edit={p} parentId={null} /> : null; }
   if (modal.kind === 'import') return <ImportDialog initial={modal.text} />;
   if (modal.kind === 'account') return <AccountDialog />;
   if (modal.kind === 'shortcuts') return <Shortcuts />;

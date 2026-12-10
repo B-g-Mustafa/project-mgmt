@@ -1,11 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { resetUI, ui } from '../src/ui';
 
 /** axe-core cannot compute colours in jsdom; contrast is verified separately with measured ratios (docs/05). */
@@ -17,33 +17,33 @@ async function audit(label: string) {
 
 async function app() {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  const tally = await Tally.open({ store: new MemoryStore() });
+  const pace = await Pace.open({ store: new MemoryStore() });
   const user = userEvent.setup();
-  const view = render(<TallyProvider value={tally}><App /></TallyProvider>);
-  return { tally, user, ...view };
+  const view = render(<PaceProvider value={pace}><App /></PaceProvider>);
+  return { pace, user, ...view };
 }
-const seed = (tally: Tally) => {
-  const p = tally.createProject({ name: 'Website', shortDescription: 'Refresh', longDescription: 'Goals\n\n- one', dueDate: '2027-01-01' });
-  const g = tally.addTask({ projectId: p.id, title: 'Design', tags: ['ui'], priority: 3, dueDate: '2026-12-01' });
-  tally.addTask({ projectId: p.id, parentId: g.id, title: 'Homepage', shortDescription: 'Hero and grid' });
-  tally.addTask({ projectId: p.id, title: 'Build' });
-  tally.createProject({ name: 'Child', parentId: p.id });
+const seed = (pace: Pace) => {
+  const p = pace.createProject({ name: 'Website', shortDescription: 'Refresh', longDescription: 'Goals\n\n- one', dueDate: '2027-01-01' });
+  const g = pace.addTask({ projectId: p.id, title: 'Design', tags: ['ui'], priority: 3, dueDate: '2026-12-01' });
+  pace.addTask({ projectId: p.id, parentId: g.id, title: 'Homepage', shortDescription: 'Hero and grid' });
+  pace.addTask({ projectId: p.id, title: 'Build' });
+  pace.createProject({ name: 'Child', parentId: p.id });
   return { p, g };
 };
 
 describe('automated accessibility audit (axe-core)', () => {
   it('home: empty state', async () => { await app(); await audit('home empty'); });
 
-  it('home: project cards', async () => { const { tally } = await app(); seed(tally); await act(async () => {}); await audit('home with projects'); });
+  it('home: project cards', async () => { const { pace } = await app(); seed(pace); await act(async () => {}); await audit('home with projects'); });
 
   it('outline with inspector, a selected row and subprojects', async () => {
-    const { tally } = await app(); const { p, g } = seed(tally);
+    const { pace } = await app(); const { p, g } = seed(pace);
     await act(async () => { ui.set({ view: 'outline', projectId: p.id, selectedId: g.id }); });
     await audit('outline');
   });
 
   it('outline while adding and while editing a task', async () => {
-    const { tally } = await app(); const { p, g } = seed(tally);
+    const { pace } = await app(); const { p, g } = seed(pace);
     await act(async () => { ui.set({ view: 'outline', projectId: p.id, draft: { projectId: p.id, parentId: null, afterId: g.id } }); });
     await audit('draft row');
     await act(async () => { ui.set({ draft: null, editingId: g.id }); });
@@ -51,13 +51,13 @@ describe('automated accessibility audit (axe-core)', () => {
   });
 
   it('dashboard', async () => {
-    const { tally } = await app(); const { p } = seed(tally);
+    const { pace } = await app(); const { p } = seed(pace);
     await act(async () => { ui.set({ view: 'dashboard', projectId: p.id }); });
     await audit('dashboard');
   });
 
   it('every dialog', async () => {
-    const { tally } = await app(); const { p } = seed(tally);
+    const { pace } = await app(); const { p } = seed(pace);
     await act(async () => { ui.set({ view: 'outline', projectId: p.id }); });
     for (const modal of [{ kind: 'new', parentId: null }, { kind: 'edit', id: p.id }, { kind: 'import', text: '{"schemaVersion":1}' }, { kind: 'shortcuts' }, { kind: 'palette' }] as const) {
       await act(async () => { ui.set({ modal }); });
@@ -67,7 +67,7 @@ describe('automated accessibility audit (axe-core)', () => {
   });
 
   it('sidebar closed, dark theme, toast', async () => {
-    const { tally } = await app(); const { p } = seed(tally);
+    const { pace } = await app(); const { p } = seed(pace);
     await act(async () => { ui.set({ view: 'outline', projectId: p.id, sidebar: false, theme: 'dark', toast: { id: 1, msg: 'Deleted “x”', undo: true } }); });
     expect(screen.getByRole('status')).toBeTruthy();
     await audit('sidebar closed + toast');
@@ -106,7 +106,7 @@ describe('dialog focus management', () => {
   });
 
   it('every dialog is labelled and modal', async () => {
-    const { tally } = await app(); const { p } = seed(tally);
+    const { pace } = await app(); const { p } = seed(pace);
     await act(async () => { ui.set({ view: 'outline', projectId: p.id }); });
     for (const modal of [{ kind: 'new', parentId: null }, { kind: 'edit', id: p.id }, { kind: 'import', text: '' }, { kind: 'shortcuts' }, { kind: 'palette' }] as const) {
       await act(async () => { ui.set({ modal }); });

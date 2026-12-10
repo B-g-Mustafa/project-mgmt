@@ -37,8 +37,8 @@ const sha = text => createHash('sha256').update(text).digest('hex');
  * Returns { applied: [names], skipped: [names] }.
  */
 export async function applyMigrations({ query, dir, log = () => {} }) {
-  await query(`create table if not exists public.tally_migrations (name text primary key, checksum text not null, applied_at timestamptz not null default now())`);
-  const done = new Map((await query('select name, checksum from public.tally_migrations')).rows.map(r => [r.name, r.checksum]));
+  await query(`create table if not exists public.pace_migrations (name text primary key, checksum text not null, applied_at timestamptz not null default now())`);
+  const done = new Map((await query('select name, checksum from public.pace_migrations')).rows.map(r => [r.name, r.checksum]));
   const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
   const applied = [], skipped = [];
   for (const name of files) {
@@ -51,7 +51,7 @@ export async function applyMigrations({ query, dir, log = () => {} }) {
     await query('begin');
     try {
       await query(sql);
-      await query('insert into public.tally_migrations (name, checksum) values ($1, $2)', [name, sum]);
+      await query('insert into public.pace_migrations (name, checksum) values ($1, $2)', [name, sum]);
       await query('commit');
     } catch (e) {
       await query('rollback').catch(() => {});

@@ -1,5 +1,5 @@
-import { normIso, toProjectRow, toTaskRow, type Project, type ProjectRow, type Task, type TaskRow } from '@tally/core';
-import type { LocalStore, RowKey, Table } from '@tally/sync';
+import { normIso, toProjectRow, toTaskRow, type Project, type ProjectRow, type Task, type TaskRow } from '@pace/core';
+import type { LocalStore, RowKey, Table } from '@pace/sync';
 
 interface OutboxEntry<R> { id: string; seq: number; row: R }
 
@@ -27,7 +27,7 @@ export class IndexedDbStore implements LocalStore {
   private seq = Date.now() * 1000;
   private constructor(private readonly db: IDBDatabase) {
     // Another tab (or a newer copy of the app) wants to upgrade the schema: get out of its way instead of blocking it forever.
-    // Later calls then say what happened, and the app keeps the unsaved edits in memory and retries (see Tally.persist).
+    // Later calls then say what happened, and the app keeps the unsaved edits in memory and retries (see Pace.persist).
     db.onversionchange = () => { this.stale = true; db.close(); };
   }
   private stale = false;
@@ -36,12 +36,12 @@ export class IndexedDbStore implements LocalStore {
    * Open (creating or upgrading) the database. Upgrades run `migrations[oldVersion..]` in order inside the browser's
    * upgrade transaction, so a migration that throws leaves the database exactly as it was.
    */
-  static async open(name = 'tally', factory: IDBFactory = indexedDB, migrations: readonly Migration[] = MIGRATIONS): Promise<IndexedDbStore> {
+  static async open(name = 'pace', factory: IDBFactory = indexedDB, migrations: readonly Migration[] = MIGRATIONS): Promise<IndexedDbStore> {
     const open = factory.open(name, migrations.length);
     open.onupgradeneeded = e => { for (let v = e.oldVersion; v < migrations.length; v++) migrations[v]!(open.result, open.transaction!); };
     try { return new IndexedDbStore(await req(open)); }
     catch (e) {
-      if ((e as DOMException)?.name === 'VersionError') throw new Error('The data on this device was written by a newer version of Tally. Reload the page to get the newest version.');
+      if ((e as DOMException)?.name === 'VersionError') throw new Error('The data on this device was written by a newer version of Pace. Reload the page to get the newest version.');
       throw e;
     }
   }
@@ -53,7 +53,7 @@ export class IndexedDbStore implements LocalStore {
       let t: IDBTransaction;
       try { t = this.db.transaction(stores, mode); }
       catch (e) {
-        reject(this.stale || (e as DOMException)?.name === 'InvalidStateError' ? new Error('Tally was updated in another tab. Reload this page to continue.') : e);
+        reject(this.stale || (e as DOMException)?.name === 'InvalidStateError' ? new Error('Pace was updated in another tab. Reload this page to continue.') : e);
         return;
       }
       let result: T;

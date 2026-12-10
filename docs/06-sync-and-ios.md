@@ -46,7 +46,7 @@ Migration: [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_ini
 
 | Topic | Rule |
 |---|---|
-| **Conflicts** | Whole row, newer `client_updated_at` wins. The database trigger enforces it, so a stale offline device can never overwrite newer data. Clients use the same rule (`lastWriterWins` / `mergeById` in `@tally/core`), so all devices converge |
+| **Conflicts** | Whole row, newer `client_updated_at` wins. The database trigger enforces it, so a stale offline device can never overwrite newer data. Clients use the same rule (`lastWriterWins` / `mergeById` in `@pace/core`), so all devices converge |
 | **Idempotent pushes** | Re-sending a row is harmless: an equal or older write is skipped |
 | **Pull cursor** | `server_updated_at` of the last row seen, minus a 5-second overlap. The overlap covers transactions that commit slightly out of order; merging is idempotent, so duplicates do nothing |
 | **Bad clocks** | The trigger never accepts a `client_updated_at` more than 5 minutes ahead of the server, so one wrong clock cannot win every conflict |
@@ -54,7 +54,7 @@ Migration: [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_ini
 | **Offline > 30 days** | Reset the cursor and do a full pull, so purged tombstones cannot resurrect rows |
 | **First sign-in on a device that already has data** | Ask: *Merge* (push everything; last-writer-wins resolves overlaps) or *Replace this device with the cloud copy* |
 
-**Ordering collisions (found by a randomized test, handled in `@tally/store`):** two devices that insert at the same spot while offline compute the *same* ordering key, and no key exists between two equal keys. The display order stays deterministic (ties are broken by id), and the app model re-keys the affected siblings (same order, evenly spaced) the first time anything is inserted or moved among them. That re-key is saved and synced like an edit but is not an undo step.
+**Ordering collisions (found by a randomized test, handled in `@pace/store`):** two devices that insert at the same spot while offline compute the *same* ordering key, and no key exists between two equal keys. The display order stays deterministic (ties are broken by id), and the app model re-keys the affected siblings (same order, evenly spaced) the first time anything is inserted or moved among them. That re-key is saved and synced like an edit but is not an undo step.
 
 **Known limitation (by design, for simplicity):** conflict resolution is per row, not per field. If you tick a task on your phone while editing its title on your Mac at nearly the same moment, the later write wins and the other is lost. For one person on two devices this is rare. If it ever matters, the fix is per-field timestamps, a change confined to this layer.
 
@@ -102,11 +102,11 @@ I can't create accounts for you, so these steps are yours. Details in [`supabase
 
 | Piece | Status |
 |---|---|
-| `@tally/core`: types, engine, importer/exporter, row mapping, merge | ✔ done, 121 tests |
+| `@pace/core`: types, engine, importer/exporter, row mapping, merge | ✔ done, 121 tests |
 | Supabase migration with RLS and last-writer-wins trigger | ✔ done, tested in Postgres (PGlite); **not yet applied to your live project** |
 | Shared fixtures for other languages | ✔ `schema/fixtures/` (engine cases, order keys, timestamps) |
-| `@tally/sync`: engine, contracts, Supabase REST + email-code adapters, fakes | ✔ done |
-| `@tally/store`: `SyncController`, IndexedDB and SQLite stores | ✔ done, 96 tests |
+| `@pace/sync`: engine, contracts, Supabase REST + email-code adapters, fakes | ✔ done |
+| `@pace/store`: `SyncController`, IndexedDB and SQLite stores | ✔ done, 96 tests |
 | Web app: sign-in, sync status, merge/replace choice, backup and restore | ✔ done, 121 tests; run in a browser against the live project's public endpoints (reachable, CORS fine) but **no sign-in done** (that needs an email inbox) |
 | Mac app | ◐ storage and bridge tested; Rust shell written, **not compiled** (`apps/mac/README.md`) |
 | iOS app | ◐ engine, store, sync and app model tested (81 Swift tests); screens **type-checked only** (`ios/README.md`) |

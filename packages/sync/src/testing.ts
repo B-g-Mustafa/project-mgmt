@@ -1,4 +1,4 @@
-import type { ProjectRow, TaskRow } from '@tally/core';
+import type { ProjectRow, TaskRow } from '@pace/core';
 import { MemoryStore } from './memory';
 import { AuthError, SyncError, type AuthProvider, type AuthSession, type Scheduler, type SyncRemote } from './types';
 

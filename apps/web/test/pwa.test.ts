@@ -41,15 +41,15 @@ describe('service worker (public/sw.js)', () => {
   it('install caches the app shell and takes over immediately', async () => {
     const w = worker();
     await w.lifecycle('install');
-    expect([...w.store.get('tally-v1')!.keys()]).toEqual(['/', '/manifest.webmanifest', '/favicon.svg']);
+    expect([...w.store.get('pace-v1')!.keys()]).toEqual(['/', '/manifest.webmanifest', '/favicon.svg']);
     expect(w.sandbox.skipped).toBe(true);
   });
 
   it('activate removes caches from older versions and claims open pages', async () => {
     const w = worker();
-    w.store.set('tally-v0', new Map([['/', 'old']])); w.store.set('tally-v1', new Map());
+    w.store.set('pace-v0', new Map([['/', 'old']])); w.store.set('pace-v1', new Map());
     await w.lifecycle('activate');
-    expect([...w.store.keys()]).toEqual(['tally-v1']);
+    expect([...w.store.keys()]).toEqual(['pace-v1']);
     expect(w.sandbox.claimed).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe('service worker (public/sw.js)', () => {
     await w.lifecycle('install');
     const res = await w.request('/', { mode: 'navigate' }) as { body: string };
     expect(res.body).toBe('fresh page');
-    expect(w.store.get('tally-v1')!.get('/')).toBe('fresh page');
+    expect(w.store.get('pace-v1')!.get('/')).toBe('fresh page');
   });
 
   it('opening the page offline serves the cached copy', async () => {
@@ -88,8 +88,8 @@ describe('service worker (public/sw.js)', () => {
   it('does not cache failed or non-basic responses', async () => {
     const w = worker({ responses: { '/broken.js': { ok: false }, '/opaque.js': { type: 'opaque' } } });
     await w.request('/broken.js'); await w.request('/opaque.js');
-    expect(w.store.get('tally-v1')?.has('/broken.js') ?? false).toBe(false);
-    expect(w.store.get('tally-v1')?.has('/opaque.js') ?? false).toBe(false);
+    expect(w.store.get('pace-v1')?.has('/broken.js') ?? false).toBe(false);
+    expect(w.store.get('pace-v1')?.has('/opaque.js') ?? false).toBe(false);
   });
 
   it('never touches other origins (a Supabase server) or anything but GET', async () => {
@@ -106,7 +106,7 @@ describe('web app manifest and icons', () => {
   const dims = (f: string) => { const b = readFileSync(join(pub, f)); expect(b.subarray(1, 4).toString()).toBe('PNG'); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
   it('has what browsers need to offer installation', () => {
-    expect(m).toMatchObject({ name: 'Tally', start_url: '/', scope: '/', display: 'standalone' });
+    expect(m).toMatchObject({ name: 'Pace', start_url: '/', scope: '/', display: 'standalone' });
     expect(m.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
     expect(m.background_color).toMatch(/^#[0-9a-f]{6}$/i);
   });

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Tally } from '@tally/store';
-import { MemoryStore } from '@tally/sync';
+import { Pace } from '@pace/store';
+import { MemoryStore } from '@pace/sync';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { backupDue, daysSince, markBackedUp, noteDataExists, readBackupState, snoozeBackup } from '../src/backup';
-import { TallyProvider } from '../src/context';
+import { PaceProvider } from '../src/context';
 import { resetUI, ui } from '../src/ui';
 
 const DAY = 86_400_000;
@@ -52,13 +52,13 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 async function home(o: { daysOfData?: number; record?: (m: never) => Promise<void> } = {}) {
   localStorage.clear(); Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true }); resetUI();
-  if (o.daysOfData) localStorage.setItem('tally.dataSince', String(Date.now() - o.daysOfData * DAY));
-  const tally = await Tally.open({ store: new MemoryStore(), retryMs: 10_000, ...(o.record ? { record: o.record as never } : {}) });
-  const a = tally.createProject({ name: 'Alpha', shortDescription: 'first' }); tally.addTask({ projectId: a.id, title: 'one' });
-  tally.createProject({ name: 'Nested', parentId: a.id });
+  if (o.daysOfData) localStorage.setItem('pace.dataSince', String(Date.now() - o.daysOfData * DAY));
+  const pace = await Pace.open({ store: new MemoryStore(), retryMs: 10_000, ...(o.record ? { record: o.record as never } : {}) });
+  const a = pace.createProject({ name: 'Alpha', shortDescription: 'first' }); pace.addTask({ projectId: a.id, title: 'one' });
+  pace.createProject({ name: 'Nested', parentId: a.id });
   const user = userEvent.setup({ advanceTimers: () => {} });
-  render(<TallyProvider value={tally}><App /></TallyProvider>);
-  return { tally, user };
+  render(<PaceProvider value={pace}><App /></PaceProvider>);
+  return { pace, user };
 }
 const banner = () => screen.queryByText(/backed up your projects yet|since your last backup/);
 
@@ -66,7 +66,7 @@ describe('backup reminder on Home', () => {
   it('does not appear for new data', async () => { await home({ daysOfData: 3 }); expect(banner()).toBeNull(); });
 
   it('appears after 30 days, "Back up now" downloads a real backup and hides it', async () => {
-    const { user, tally } = await home({ daysOfData: 31 });
+    const { user, pace } = await home({ daysOfData: 31 });
     expect(banner()).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Back up now' }));
     expect(clicks).toBe(1);
@@ -76,10 +76,10 @@ describe('backup reminder on Home', () => {
     expect(file.schemaVersion).toBe(1);
     expect(file.project.name).toBe('Alpha');                                           // one top-level project, with its subproject inside
     expect(file.project.subprojects[0].name).toBe('Nested');
-    const fresh = await Tally.open({ store: new MemoryStore() });
+    const fresh = await Pace.open({ store: new MemoryStore() });
     expect(fresh.importJson(text).ok).toBe(true);                                       // and it restores
     expect(fresh.projectList().map(p => p.project.name)).toEqual(['Alpha', 'Nested']);
-    void tally;
+    void pace;
   });
 
   it('"Remind me in a week" hides it, and it returns after the week', async () => {
@@ -107,8 +107,8 @@ describe('Account dialog: Your data', () => {
 
   it('the backup button is disabled when there is nothing to back up', async () => {
     localStorage.clear(); resetUI();
-    const tally = await Tally.open({ store: new MemoryStore() });
-    render(<TallyProvider value={tally}><App /></TallyProvider>);
+    const pace = await Pace.open({ store: new MemoryStore() });
+    render(<PaceProvider value={pace}><App /></PaceProvider>);
     await userEvent.setup().click(screen.getByRole('button', { name: /Account & sync/ }));
     expect((await screen.findByRole('button', { name: /Back up everything/ }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -119,13 +119,13 @@ describe('closing the tab with unsaved changes', () => {
 
   it('asks the browser to confirm while a save is still failing, and not otherwise', async () => {
     let broken = true;
-    const { tally } = await home({ record: async (m: { projects: unknown[] }) => { if (broken) throw new Error('disk full'); void m; } });
-    await tally.flush();
-    expect(tally.hasUnsaved()).toBe(true);
+    const { pace } = await home({ record: async (m: { projects: unknown[] }) => { if (broken) throw new Error('disk full'); void m; } });
+    await pace.flush();
+    expect(pace.hasUnsaved()).toBe(true);
     expect(closeTab()).toBe(true);
     broken = false;
-    tally.createProject({ name: 'trigger a retry' }); await tally.flush();
-    expect(tally.hasUnsaved()).toBe(false);
+    pace.createProject({ name: 'trigger a retry' }); await pace.flush();
+    expect(pace.hasUnsaved()).toBe(false);
     expect(closeTab()).toBe(false);
   });
 });

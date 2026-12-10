@@ -1,12 +1,12 @@
 {
-  "name": "@tally/sync",
+  "name": "@pace/sync",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Offline-first sync: outbox, push, cursor pull, realtime, last-writer-wins. Backend-agnostic (SyncRemote) with a Supabase adapter.",
   "exports": { ".": "./src/index.ts", "./testing": "./src/testing.ts" },
   "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit" },
-  "dependencies": { "@tally/core": "*" },
+  "dependencies": { "@pace/core": "*" },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^22.0.0",

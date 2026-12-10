@@ -1,4 +1,4 @@
 export * from './idb';
-export * from './tally';
+export * from './pace';
 export * from './sync-controller';
 export * from './sql-store';

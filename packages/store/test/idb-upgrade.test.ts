@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import type { Project, Task } from '@tally/core';
+import type { Project, Task } from '@pace/core';
 import { describe, expect, it } from 'vitest';
 import { IndexedDbStore, MIGRATIONS, type Migration } from '../src';
 
@@ -58,7 +58,7 @@ describe('IndexedDB schema upgrades', () => {
   it('data from a newer version is refused with a clear message and is not touched', async () => {
     const f = new IDBFactory();
     const newer = await IndexedDbStore.open('t', f, [...MIGRATIONS, v2]); await newer.commit([], [task('t1')]); newer.close();
-    await expect(IndexedDbStore.open('t', f)).rejects.toThrow(/newer version of Tally/);
+    await expect(IndexedDbStore.open('t', f)).rejects.toThrow(/newer version of Pace/);
     const db = await raw(f, 't'); expect(db.version).toBe(2); db.close();
   });
 

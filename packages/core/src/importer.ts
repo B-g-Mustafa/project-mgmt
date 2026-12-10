@@ -39,7 +39,7 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
- * Parse and validate a Tally JSON file. Strict on shape, lenient on content:
+ * Parse and validate a Pace JSON file. Strict on shape, lenient on content:
  * unknown properties and derived fields only warn. Iterative: deep nesting cannot overflow the stack.
  */
 export function parseProjectFile(text: string, opts: ImportOptions = {}): ImportResult {
