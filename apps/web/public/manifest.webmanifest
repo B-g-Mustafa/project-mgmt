@@ -1,12 +1,12 @@
 {
-  "name": "Tally",
-  "short_name": "Tally",
+  "name": "Pace",
+  "short_name": "Pace",
   "description": "A project tracker where progress rolls up by itself.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#1b64be",
+  "theme_color": "#0c1030",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -1,4 +1,4 @@
-import { useTally } from './context';
+import { usePace } from './context';
 import { exportProject } from './actions';
 import { pct } from './format';
 import { Icon } from './icons';
@@ -6,16 +6,16 @@ import { SyncPill } from './Account';
 import { goHome, openProject, setSidebar, setTheme, ui, useUI } from './ui';
 
 export function Sidebar() {
-  const tally = useTally();
-  const ws = tally.workspace;
+  const pace = usePace();
+  const ws = pace.workspace;
   const view = useUI(s => s.view), current = useUI(s => s.projectId), theme = useUI(s => s.theme);
   const showArchived = useUI(s => s.showArchived);
-  const all = tally.projectList();
+  const all = pace.projectList();
   const archivedCount = all.filter(({ project: p }) => p.status === 'archived').length;
   const list = all.filter(({ project: p }) => showArchived || p.status !== 'archived' || p.id === current);
   return (
     <div className="sb-inner">
-      <div className="sb-top" data-tauri-drag-region><span className="brand"><i><Icon name="logo" size={14} /></i>Tally</span></div>
+      <div className="sb-top" data-tauri-drag-region><span className="brand"><img src="/favicon.svg" alt="" width={24} height={24} />Pace</span></div>
       <button className="nav" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" />Home</button>
       <button className="nav" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" />Search<span className="kbd">⌘K</span></button>
       <div className="sb-label">Projects<button aria-label="New project" title="New project (⌘N)" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /></button></div>
@@ -23,7 +23,7 @@ export function Sidebar() {
         {list.map(({ project: p }) => {
           const c = ws.projectCounts(p.id);
           return (
-            <li key={p.id}><button className="nav" title={tally.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
+            <li key={p.id}><button className="nav" title={pace.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
               <span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} /><span className="pname">{p.name}</span>{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}<span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
             </button></li>
           );
@@ -48,16 +48,16 @@ export function SidebarToggle() {
 }
 
 export function Toolbar() {
-  const tally = useTally();
+  const pace = usePace();
   const view = useUI(s => s.view), projectId = useUI(s => s.projectId), inspector = useUI(s => s.inspector);
-  const project = projectId ? tally.workspace.getProject(projectId) : undefined;
+  const project = projectId ? pace.workspace.getProject(projectId) : undefined;
   const search = <button className="searchpill" aria-label="Search or jump to" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" size={14} /><span className="txt">Search or jump to…</span><span className="kbd">⌘K</span></button>;
   if (view === 'home' || !project) return (
     <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" /><SyncPill />{search}
       <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} /><span className="bt">Import JSON</span></button>
       <button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /><span className="bt">New project</span></button></div>
   );
-  const path = tally.projectPath(project.id);
+  const path = pace.projectPath(project.id);
   return (
     <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region>
       <SidebarToggle />
@@ -70,7 +70,7 @@ export function Toolbar() {
         <button role="tab" aria-selected={view === 'dashboard'} onClick={() => ui.set({ view: 'dashboard' })}><Icon name="chart" size={14} />Dashboard</button>
       </div>
       <span className="sp" /><SyncPill />{search}
-      <button className="btn" onClick={() => exportProject(tally, project.id)}><Icon name="download" size={14} /><span className="bt">Export</span></button>
+      <button className="btn" onClick={() => exportProject(pace, project.id)}><Icon name="download" size={14} /><span className="bt">Export</span></button>
       {view === 'outline' && <button className="btn sq" aria-pressed={inspector} aria-label="Toggle inspector" title="Toggle inspector (⌘⌥I)" onClick={() => ui.set({ inspector: !inspector })}><Icon name="inspector" /></button>}
     </div>
   );
@@ -78,7 +78,7 @@ export function Toolbar() {
 
 /** Shown on a paused or archived project, with a one-click way back. */
 export function StatusBanner({ project }: { project: { id: string; status: string } }) {
-  const tally = useTally();
+  const pace = usePace();
   if (project.status === 'active') return null;
-  return <div className="banner" role="status">This project is {project.status}.<button className="btn" onClick={() => tally.updateProject(project.id, { status: 'active' })}>Reactivate</button></div>;
+  return <div className="banner" role="status">This project is {project.status}.<button className="btn" onClick={() => pace.updateProject(project.id, { status: 'active' })}>Reactivate</button></div>;
 }
