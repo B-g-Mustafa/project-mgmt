@@ -179,3 +179,58 @@ describe('SyncController', () => {
     expect(remote.projects.size).toBe(0);
   });
 });
+
+describe('SyncController: password and Google sign-in', () => {
+  it('lists the methods the backend offers', async () => {
+    const a = await device(new FakeRemote());
+    expect(a.ctrl.methods).toEqual({ password: true, google: true });
+  });
+
+  it('creating an account signs you in and syncs; the same account can log in on another device', async () => {
+    const remote = new FakeRemote(); const a = await device(remote), b = await device(remote);
+    expect(await a.ctrl.signUpWithPassword(' me@example.com ', 'long-enough-1')).toBe('signed-in');
+    expect(a.state()).toMatchObject({ phase: 'ready', user: { email: 'me@example.com' } });
+    a.pace.createProject({ name: 'Made after sign-up' }); await upload(a);
+    b.auth.passwords.set('me@example.com', 'long-enough-1');
+    await b.ctrl.signInWithPassword('me@example.com', 'long-enough-1'); await settle();
+    expect(names(b)).toEqual(['Made after sign-up']);
+  });
+
+  it('a wrong password is refused and nothing changes', async () => {
+    const a = await device(new FakeRemote()); a.auth.passwords.set('me@example.com', 'right-password');
+    await expect(a.ctrl.signInWithPassword('me@example.com', 'wrong')).rejects.toMatchObject({ kind: 'invalid-credentials' });
+    expect(a.state().phase).toBe('signed-out');
+  });
+
+  it('a project that needs email confirmation creates the account but does not sign in yet', async () => {
+    const a = await device(new FakeRemote()); a.auth.confirmEmail = true;
+    expect(await a.ctrl.signUpWithPassword('me@example.com', 'long-enough-1')).toBe('confirm-email');
+    expect(a.state().phase).toBe('signed-out');
+    await a.ctrl.signInWithPassword('me@example.com', 'long-enough-1');
+    expect(a.state().phase).toBe('ready');
+  });
+
+  it('weak passwords and duplicate accounts are refused with a reason', async () => {
+    const a = await device(new FakeRemote());
+    await expect(a.ctrl.signUpWithPassword('me@example.com', 'short')).rejects.toMatchObject({ kind: 'weak-password' });
+    await a.ctrl.signUpWithPassword('me@example.com', 'long-enough-1'); await a.ctrl.signOut();
+    await expect(a.ctrl.signUpWithPassword('me@example.com', 'long-enough-1')).rejects.toMatchObject({ kind: 'exists' });
+  });
+
+  it('data already on the device still triggers the merge-or-replace question on password sign-in', async () => {
+    const remote = new FakeRemote(); const cloud = await device(remote); await cloud.ctrl.signUpWithPassword('me@example.com', 'long-enough-1'); cloud.pace.createProject({ name: 'Cloud' }); await upload(cloud);
+    const local = await device(remote); local.pace.createProject({ name: 'Local' }); await local.pace.flush();
+    local.auth.passwords.set('me@example.com', 'long-enough-1');
+    await local.ctrl.signInWithPassword('me@example.com', 'long-enough-1'); await settle();
+    expect(local.state()).toMatchObject({ phase: 'needs-choice', choice: { reason: 'first-sign-in' } });
+    expect(remote.projects.size).toBe(1);                               // nothing of "Local" was uploaded yet
+  });
+
+  it('Google sign-in hands over to the provider', async () => {
+    const a = await device(new FakeRemote());
+    await a.ctrl.signInWithGoogle(); expect(a.auth.googleCalls).toBe(1);
+    a.auth.googleAvailable = false;
+    await expect(a.ctrl.signInWithGoogle()).rejects.toMatchObject({ kind: 'disabled' });
+  });
+});
+

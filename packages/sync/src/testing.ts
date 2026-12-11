@@ -105,6 +105,25 @@ export class FakeAuth implements AuthProvider {
     const s = { userId: this.ids[email] ?? `user-${email}`, email };
     this.set(s); return s;
   }
+  readonly passwords = new Map<string, string>();
+  googleAvailable = true; googleCalls = 0;
+  async signInWithPassword(email: string, password: string) {
+    if (!this.online) throw new AuthError('network', 'offline');
+    if (this.passwords.get(email) !== password) throw new AuthError('invalid-credentials', 'That email and password do not match.');
+    const s = { userId: this.ids[email] ?? `user-${email}`, email }; this.set(s); return s;
+  }
+  /** `confirmEmail` mimics a project that requires confirming the address before the first sign-in */
+  confirmEmail = false;
+  async signUpWithPassword(email: string, password: string) {
+    if (!this.online) throw new AuthError('network', 'offline');
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new AuthError('other', 'Enter a valid email address.');
+    if (password.length < 8) throw new AuthError('weak-password', 'Password should be at least 8 characters.');
+    if (this.passwords.has(email)) throw new AuthError('exists', 'An account with this email already exists. Log in instead.');
+    this.passwords.set(email, password);
+    if (this.confirmEmail) return { session: null, needsConfirmation: true };
+    const s = { userId: this.ids[email] ?? `user-${email}`, email }; this.set(s); return { session: s, needsConfirmation: false };
+  }
+  async signInWithGoogle() { this.googleCalls++; if (!this.googleAvailable) throw new AuthError('disabled', 'Google sign-in is not enabled for this project.'); }
   async signOut() { this.set(null); }
   /** change the session as the backend would (sign in elsewhere, token refresh, expiry) */
   set(s: AuthSession | null) { this.session = s; for (const l of this.listeners) l(s); }

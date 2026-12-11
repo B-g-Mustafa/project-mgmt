@@ -89,7 +89,7 @@ export type { Mutation };
 /** Who is signed in. Backends are free to put more in their own session; the app only needs these two. */
 export interface AuthSession { userId: string; email: string | null }
 
-export type AuthErrorKind = 'invalid-code' | 'rate-limit' | 'network' | 'disabled' | 'other';
+export type AuthErrorKind = 'invalid-code' | 'invalid-credentials' | 'weak-password' | 'exists' | 'unconfirmed' | 'rate-limit' | 'network' | 'disabled' | 'other';
 export class AuthError extends Error {
   constructor(public readonly kind: AuthErrorKind, message: string) { super(message); this.name = 'AuthError'; }
 }
@@ -107,6 +107,12 @@ export interface AuthProvider {
   sendCode(email: string): Promise<void>;
   verifyCode(email: string, code: string): Promise<AuthSession>;
   signOut(): Promise<void>;
+  /** Optional: a backend offers only the methods it supports, and the UI shows only those. */
+  signInWithPassword?(email: string, password: string): Promise<AuthSession>;
+  /** `session` is null when the backend first wants the email confirmed (`needsConfirmation`). */
+  signUpWithPassword?(email: string, password: string): Promise<{ session: AuthSession | null; needsConfirmation: boolean }>;
+  /** Leaves the page for the provider's sign-in screen and comes back signed in, so it resolves only if that fails. */
+  signInWithGoogle?(): Promise<void>;
 }
 
 export interface SyncBackend { remote: SyncRemote; auth: AuthProvider }

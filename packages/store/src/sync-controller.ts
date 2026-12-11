@@ -61,6 +61,20 @@ export class SyncController {
     const s = await this.backend.auth.verifyCode(email.trim(), code);
     await this.enqueue(() => this.onSession(s));                   // do not depend on the provider's event arriving first
   }
+  /** Which sign-in methods the backend offers; the dialog shows only these. */
+  get methods() { const a = this.backend.auth; return { password: !!(a.signInWithPassword && a.signUpWithPassword), google: !!a.signInWithGoogle }; }
+  async signInWithPassword(email: string, password: string): Promise<void> {
+    const s = await this.backend.auth.signInWithPassword!(email.trim(), password);
+    await this.enqueue(() => this.onSession(s));
+  }
+  /** Resolves 'confirm-email' when the account was created but must be confirmed before logging in. */
+  async signUpWithPassword(email: string, password: string): Promise<'signed-in' | 'confirm-email'> {
+    const r = await this.backend.auth.signUpWithPassword!(email.trim(), password);
+    if (!r.session) return 'confirm-email';
+    await this.enqueue(() => this.onSession(r.session));
+    return 'signed-in';
+  }
+  signInWithGoogle(): Promise<void> { return this.backend.auth.signInWithGoogle!(); }
   async signOut(): Promise<void> {
     await this.backend.auth.signOut();
     await this.enqueue(() => this.onSession(null));
