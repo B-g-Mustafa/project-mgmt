@@ -361,3 +361,21 @@ mark { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0 16px; font-size: 13.5px; }
 .kv dt { color: var(--ink-2); } .kv dd { margin: 0; }
 .tone-warn { color: var(--ink); } .tone-ok { color: var(--ink); }
+
+/* sidebar sync status: amber while data is not safely synced, green tick when it is */
+.syncrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding-right: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.syncrow .nav { height: auto; min-height: 40px; padding: 6px 8px 6px 10px; flex: 1; min-width: 0; text-align: left; }
+.syncrow-text { display: grid; min-width: 0; line-height: 1.25; } .syncrow-text b { font-weight: 600; font-size: 13px; }
+.syncrow-text small { color: var(--ink-2); font-size: 11.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.syncrow.tone-ok .ic { color: #1f9d55; } .syncrow.tone-warn { border-color: #d9a03a; } .syncrow.tone-warn .ic { color: #c27d0e; } .syncrow.tone-busy .ic { color: var(--s1); }
+.syncrow-act { flex: none; height: 26px; padding: 0 10px; font-size: 12px; }
+.btn.google { width: 100%; justify-content: center; gap: 10px; height: 36px; }
+.or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--ink-2); font-size: 12px; } .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.okbox { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--hover); font-size: 13px; } .okbox svg { color: #1f9d55; flex: none; margin-top: 2px; }
+
+/* Mac window: the traffic-light buttons occupy the top-left ~72px. Put the sidebar toggle after them and give the brand its own row. */
+body[data-frame="mac"] #root { --bl: 84px; --bt: 6px; }
+body[data-sidebar="open"][data-frame="mac"] .sb-top { height: auto; padding-top: 38px; margin-bottom: 12px; }
+body[data-frame="mac"] .brand { font-size: 18px; letter-spacing: -.02em; padding-left: 4px; }
+body[data-frame="mac"] .brand img { width: 30px; height: 30px; border-radius: 8px; }

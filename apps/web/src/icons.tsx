@@ -13,6 +13,7 @@ const P: Record<string, string> = {
   copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 5.5V4a1.5 1.5 0 00-1.5-1.5H4A1.5 1.5 0 002.5 4v5A1.5 1.5 0 004 10.5h1.5"/>',
   file: '<path d="M4 2.5h5l3 3V13a.5.5 0 01-.5.5h-7.5A.5.5 0 013.5 13V3z"/><path d="M9 2.5v3h3"/>',
   logo: '<path d="M3.5 8.5l3 3 6-7"/>', sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"/>',
+  checkcircle: '<circle cx="8" cy="8" r="6"/><path d="M5.2 8.3l2 2 3.7-4.2"/>',
   edit: '<path d="M3 13l1-3.5L11 2.5l2.5 2.5-7 7z"/>', moon: '<path d="M13 9.5A5.5 5.5 0 116.5 3a4.5 4.5 0 006.5 6.5z"/>', cloud: '<path d="M4.5 12.5a3 3 0 01-.3-6 4 4 0 017.6 1A2.5 2.5 0 0111.5 12.5z"/>',
 };
 export type IconName = keyof typeof P;

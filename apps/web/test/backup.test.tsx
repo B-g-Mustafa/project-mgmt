@@ -94,7 +94,7 @@ describe('backup reminder on Home', () => {
 describe('Account dialog: Your data', () => {
   it('backs up everything or opens the restore dialog', async () => {
     const { user } = await home();
-    await user.click(screen.getByRole('button', { name: /Account & sync/ }));
+    await user.click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
     const d = await screen.findByRole('dialog', { name: 'Account & sync' });
     expect(within(d).getByText(/You have not made a backup yet/)).toBeTruthy();
     expect(within(d).getByText(/Syncing is not a backup/)).toBeTruthy();
@@ -109,7 +109,7 @@ describe('Account dialog: Your data', () => {
     localStorage.clear(); resetUI();
     const pace = await Pace.open({ store: new MemoryStore() });
     render(<PaceProvider value={pace}><App /></PaceProvider>);
-    await userEvent.setup().click(screen.getByRole('button', { name: /Account & sync/ }));
+    await userEvent.setup().click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
     expect((await screen.findByRole('button', { name: /Back up everything/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

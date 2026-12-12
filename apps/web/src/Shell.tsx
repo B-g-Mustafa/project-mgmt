@@ -2,7 +2,7 @@ import { usePace } from './context';
 import { exportProject } from './actions';
 import { pct } from './format';
 import { Icon } from './icons';
-import { SyncPill } from './Account';
+import { SidebarSync, SyncPill } from './Account';
 import { goHome, openProject, setSidebar, setTheme, ui, useUI } from './ui';
 
 export function Sidebar() {
@@ -33,7 +33,7 @@ export function Sidebar() {
         {archivedCount > 0 && <button className="nav" style={{ color: 'var(--ink-2)', fontSize: 13 }} onClick={() => ui.set({ showArchived: !showArchived })}>{showArchived ? 'Hide' : 'Show'} {archivedCount} archived</button>}
       </div>
       <div className="sb-foot">
-        <button className="nav" onClick={() => ui.set({ modal: { kind: 'account' } })}><Icon name="cloud" />Account & sync</button>
+        <SidebarSync />
         <button className="nav" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" />Import JSON…<span className="kbd">⌘⇧I</span></button>
         <button className="nav" onClick={() => ui.set({ modal: { kind: 'shortcuts' } })}><Icon name="keys" />Keyboard shortcuts<span className="kbd">?</span></button>
         <button className="nav" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? 'Light' : 'Dark'} theme</button>

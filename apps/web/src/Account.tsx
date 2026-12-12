@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AuthError } from '@pace/sync';
+import { isNative } from './native';
 import { Icon } from './icons';
 import { Frame, close } from './Modals';
 import { backupNow, daysSince, readBackupState } from './backup';
 import { usePace } from './context';
 import { useSync } from './sync/context';
 import { ui } from './ui';
-import type { SyncState } from '@pace/store';
+import type { SyncController, SyncState } from '@pace/store';
 
 /** What the pill and the dialog say about the sync state, in plain words. */
 export function describe(state: SyncState | null, configured: boolean): { label: string; tone: 'off' | 'ok' | 'busy' | 'warn' } {
@@ -20,6 +21,38 @@ export function describe(state: SyncState | null, configured: boolean): { label:
   if (s === 'signed-out') return { label: 'Session expired: sign in again', tone: 'warn' };
   if (s === 'unavailable') return { label: 'Server unavailable · will retry', tone: 'warn' };
   return { label: pending ? `${pending} waiting to upload` : 'Synced', tone: 'ok' };
+}
+
+/** What the sidebar says about the data: a warning while it is not safely in the cloud, a green tick when it is. */
+export interface SidebarSyncView { tone: 'ok' | 'warn' | 'busy'; title: string; detail: string; action: string | null }
+export function sidebarSync(config: 'off' | 'invalid' | 'ready', state: SyncState | null): SidebarSyncView {
+  if (config === 'off') return { tone: 'warn', title: 'Not synced', detail: 'Stored on this device only', action: 'How to sync' };
+  if (config === 'invalid') return { tone: 'warn', title: 'Not synced', detail: 'Sync settings need fixing', action: 'See why' };
+  if (!state || state.phase === 'starting') return { tone: 'busy', title: 'Starting…', detail: '', action: null };
+  const n = state.status.pending, edits = `${n} change${n === 1 ? '' : 's'}`;
+  if (state.phase === 'signed-out') return { tone: 'warn', title: 'Not synced', detail: n ? `${edits} only on this device` : 'Log in to back up and sync', action: 'Log in' };
+  if (state.phase === 'needs-choice') return { tone: 'warn', title: 'Action needed', detail: 'Choose what to do with this device’s data', action: 'Choose' };
+  const st = state.status.state;
+  if (st === 'syncing') return { tone: 'busy', title: 'Syncing…', detail: n ? `${edits} uploading` : '', action: null };
+  if (st === 'signed-out') return { tone: 'warn', title: 'Not synced', detail: 'Your session ended', action: 'Log in' };
+  if (st === 'offline') return { tone: 'warn', title: 'Not synced', detail: n ? `Offline · ${edits} waiting` : 'Offline', action: null };
+  if (st === 'unavailable') return { tone: 'warn', title: 'Not synced', detail: 'Server unavailable · will retry', action: null };
+  if (n > 0) return { tone: 'warn', title: 'Not synced', detail: `${edits} waiting to upload`, action: null };
+  return { tone: 'ok', title: 'Synced', detail: state.user?.email ?? '', action: null };
+}
+
+export function SidebarSync() {
+  const { config, state } = useSync();
+  const v = sidebarSync(config.status, state), open = () => ui.set({ modal: { kind: 'account' } });
+  return (
+    <div className={`syncrow tone-${v.tone}`}>
+      <button className="nav" onClick={open} aria-label={`${v.title}${v.detail ? `: ${v.detail}` : ''}. Open account and sync.`}>
+        <Icon name={v.tone === 'ok' ? 'checkcircle' : v.tone === 'busy' ? 'refresh' : 'alert'} />
+        <span className="syncrow-text"><b>{v.title}</b>{v.detail && <small>{v.detail}</small>}</span>
+      </button>
+      {v.action && <button className="btn sm syncrow-act" onClick={open}>{v.action}</button>}
+    </div>
+  );
 }
 
 export function SyncPill() {
@@ -46,12 +79,82 @@ function YourData() {
   );
 }
 
+type Mode = 'login' | 'signup' | 'code';
+
+/** Log in, create an account, or use an emailed code; plus Google when the backend offers it. Shows only what the backend supports. */
+function SignIn({ controller, pending }: { controller: SyncController; pending: number }) {
+  const m = controller.methods, google = m.google && !isNative();      // the Mac window has no way to come back from Google's page
+  const [mode, setMode] = useState<Mode>(m.password ? 'login' : 'code');
+  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); } };
+  const go = (next: Mode) => { setMode(next); setError(null); setNotice(null); setSent(null); setCode(''); };
+  const err = error && <p className="errtxt" role="alert"><Icon name="alert" size={14} />{error}</p>;
+
+  const head = (
+    <>
+      <p>Log in to back up your projects and keep them in step across your devices.</p>
+      {pending > 0 && <p className="minfo">{pending} change{pending === 1 ? '' : 's'} made on this device will upload after you log in.</p>}
+      {google && <>
+        <button className="btn google" type="button" disabled={busy} onClick={() => void run(() => controller.signInWithGoogle())}><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.5l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 010-9.4l-7.9-6.1a24 24 0 000 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+        <div className="or" role="separator"><span>or</span></div>
+      </>}
+    </>
+  );
+
+  if (mode === 'code') return sent === null ? (
+    <form onSubmit={e => { e.preventDefault(); void run(async () => { await controller.sendCode(email); setSent(email.trim()); }); }}>
+      {head}
+      <p className="minfo" style={{ marginTop: 0 }}>We email you a one-time code; no password needed.</p>
+      <div className="field"><label htmlFor="acc-email">Email</label><input id="acc-email" className="in" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} autoFocus /></div>
+      {err}
+      <div className="row-actions"><button className="btn primary" type="submit" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a code'}</button>
+        {m.password && <button className="btn ghost" type="button" onClick={() => go('login')}>Use a password instead</button>}</div>
+    </form>
+  ) : (
+    <form onSubmit={e => { e.preventDefault(); void run(() => controller.verifyCode(sent, code)); }}>
+      <p>We emailed a code to <b>{sent}</b>. Enter it here, or just click the link in that email.</p>
+      <div className="field"><label htmlFor="acc-code">Code</label><input id="acc-code" className="in" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} autoFocus /></div>
+      {err}
+      <div className="row-actions">
+        <button className="btn primary" type="submit" disabled={busy || code.trim().length < 4}>{busy ? 'Checking…' : 'Log in'}</button>
+        <button className="btn" type="button" disabled={busy} onClick={() => void run(() => controller.sendCode(sent))}>Send a new code</button>
+        <button className="btn ghost" type="button" onClick={() => { setSent(null); setCode(''); setError(null); }}>Use another email</button>
+      </div>
+    </form>
+  );
+
+  const signup = mode === 'signup';
+  return (
+    <form onSubmit={e => {
+      e.preventDefault();
+      void run(async () => {
+        if (!signup) { await controller.signInWithPassword(email, password); return; }
+        if ((await controller.signUpWithPassword(email, password)) === 'confirm-email') { setMode('login'); setPassword(''); setNotice(`Account created. We sent a confirmation link to ${email.trim()}. Open it, then log in here.`); }
+      });
+    }}>
+      {head}
+      <div className="tabs" role="tablist" aria-label="Log in or create an account" style={{ marginBottom: 14 }}>
+        <button type="button" role="tab" aria-selected={!signup} onClick={() => go('login')}>Log in</button>
+        <button type="button" role="tab" aria-selected={signup} onClick={() => go('signup')}>Create account</button>
+      </div>
+      {notice && <p className="okbox" role="status"><Icon name="checkcircle" size={14} />{notice}</p>}
+      <div className="field"><label htmlFor="acc-email">Email</label><input id="acc-email" className="in" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} autoFocus /></div>
+      <div className="field"><label htmlFor="acc-pw">Password</label><input id="acc-pw" className="in" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} value={password} onChange={e => setPassword(e.target.value)} />
+        {signup && <span className="minfo" style={{ margin: 0 }}>At least 8 characters.</span>}</div>
+      {err}
+      <div className="row-actions">
+        <button className="btn primary" type="submit" disabled={busy || !email.trim() || !password}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
+        <button className="btn ghost" type="button" onClick={() => go('code')}>Email me a code instead</button>
+      </div>
+    </form>
+  );
+}
+
 export function AccountDialog() {
   const { config, controller, state } = useSync();
-  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError(e instanceof AuthError || e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); } };
-  useEffect(() => { if (state?.phase === 'ready') { setSent(null); setCode(''); } }, [state?.phase]);
 
   let body: React.ReactNode;
   if (config.status === 'off') body = (
@@ -61,26 +164,7 @@ export function AccountDialog() {
     </>);
   else if (config.status === 'invalid') body = <p role="alert"><Icon name="alert" size={14} /> {config.problem}</p>;
   else if (!state || !controller) body = <p>Starting…</p>;
-  else if (state.phase === 'signed-out' || state.phase === 'starting') body = sent === null ? (
-    <form onSubmit={e => { e.preventDefault(); void run(async () => { await controller.sendCode(email); setSent(email.trim()); }); }}>
-      <p>Sign in to keep your projects in step across your devices. We email you a one-time code; there is no password.</p>
-      {state.status.pending > 0 && <p className="minfo">{state.status.pending} change{state.status.pending === 1 ? '' : 's'} made on this device will upload after you sign in.</p>}
-      <div className="field"><label htmlFor="acc-email">Email</label><input id="acc-email" className="in" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} autoFocus /></div>
-      {error && <p className="errtxt" role="alert"><Icon name="alert" size={14} />{error}</p>}
-      <button className="btn primary" type="submit" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a code'}</button>
-    </form>
-  ) : (
-    <form onSubmit={e => { e.preventDefault(); void run(() => controller.verifyCode(sent, code)); }}>
-      <p>We emailed a code to <b>{sent}</b>. Enter it here, or just click the link in that email.</p>
-      <div className="field"><label htmlFor="acc-code">Code</label><input id="acc-code" className="in" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} autoFocus /></div>
-      {error && <p className="errtxt" role="alert"><Icon name="alert" size={14} />{error}</p>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn primary" type="submit" disabled={busy || code.trim().length < 4}>{busy ? 'Checking…' : 'Sign in'}</button>
-        <button className="btn" type="button" disabled={busy} onClick={() => void run(() => controller.sendCode(sent))}>Send a new code</button>
-        <button className="btn ghost" type="button" onClick={() => { setSent(null); setCode(''); setError(null); }}>Use another email</button>
-      </div>
-    </form>
-  );
+  else if (state.phase === 'signed-out' || state.phase === 'starting') body = <SignIn controller={controller} pending={state.status.pending} />;
   else if (state.phase === 'needs-choice') {
     const other = state.choice?.reason === 'other-account';
     body = (

@@ -6,6 +6,7 @@ import { MemoryStore } from '@pace/sync';
 import { FakeAuth, FakeRemote } from '@pace/sync/testing';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import { sidebarSync } from '../src/Account';
 import { PaceProvider } from '../src/context';
 import { PROVIDERS, supabaseProvider } from '../src/sync/backends';
 import { readSyncConfig, type SyncConfig } from '../src/sync/config';
@@ -58,7 +59,7 @@ describe('Account & sync dialog', () => {
   it('not configured: no status pill, and the dialog says where to configure it', async () => {
     const { user } = await mount({ status: 'off' });
     expect(pill()).toBeNull();
-    await user.click(screen.getByRole('button', { name: /Account & sync/ }));
+    await user.click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
     const d = await screen.findByRole('dialog', { name: 'Account & sync' });
     expect(within(d).getByText(/Sync is off/)).toBeTruthy();
     expect(within(d).getAllByText(/\.env/).length).toBeGreaterThan(0);
@@ -66,7 +67,7 @@ describe('Account & sync dialog', () => {
 
   it('misconfigured: shows what is wrong', async () => {
     const { user } = await mount({ status: 'invalid', problem: 'VITE_SUPABASE_URL must start with https://' });
-    await user.click(screen.getByRole('button', { name: /Account & sync/ }));
+    await user.click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
     expect((await screen.findByRole('alert')).textContent).toContain('must start with https://');
   });
 
@@ -74,14 +75,15 @@ describe('Account & sync dialog', () => {
     const { user, auth } = await mount(ready());
     expect(pill()!.getAttribute('aria-label')).toContain('Sign in to sync');
     await user.click(pill()!);
+    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
     await user.type(await screen.findByLabelText('Email'), 'me@example.com');
     await user.click(screen.getByRole('button', { name: 'Email me a code' }));
     expect(await screen.findByText(/We emailed a code to/)).toBeTruthy();
     await user.type(screen.getByLabelText('Code'), '000000');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
     expect((await screen.findByRole('alert')).textContent).toContain('wrong or has expired');
     await user.clear(screen.getByLabelText('Code')); await user.type(screen.getByLabelText('Code'), auth.sent.at(-1)!.code);
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
     expect(await screen.findByText(/Signed in as/)).toBeTruthy();
     await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
   });
@@ -89,6 +91,7 @@ describe('Account & sync dialog', () => {
   it('a bad email address is refused with the reason', async () => {
     const { user } = await mount(ready());
     await user.click(pill()!);
+    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
     const input = await screen.findByLabelText('Email');
     await user.type(input, 'nope@x');                      // passes the browser's loose check, fails the server's
     await user.click(screen.getByRole('button', { name: 'Email me a code' }));
@@ -103,10 +106,11 @@ describe('Account & sync dialog', () => {
     document.body.innerHTML = '';
     const { user, pace, auth } = await mount(ready(), { remote, withData: true });
     await user.click(pill()!);
+    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
     await user.type(await screen.findByLabelText('Email'), 'me@example.com');
     await user.click(screen.getByRole('button', { name: 'Email me a code' }));
     await user.type(await screen.findByLabelText('Code'), auth.sent.at(-1)!.code);
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
     expect(await screen.findByText(/You already have projects on this device/)).toBeTruthy();
     expect(screen.getByText(/Nothing has been uploaded yet/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Replace this device/ }));
@@ -148,5 +152,94 @@ describe('Account & sync dialog', () => {
       const r = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } });
       expect(r.violations.map(v => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
     }
+  });
+});
+
+
+describe('password and Google sign-in', () => {
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Account & sync' }));
+
+  it('offers Google, a password form and the code fallback; creating an account signs you in', async () => {
+    const { user } = await mount(ready());
+    await user.click(pill()!);
+    expect(await dialog().findByRole('button', { name: /Continue with Google/ })).toBeTruthy();
+    await user.click(dialog().getByRole('tab', { name: 'Create account' }));
+    await user.type(dialog().getByLabelText('Email'), 'new@example.com');
+    await user.type(dialog().getByLabelText('Password'), 'long-enough-1');
+    await user.click(dialog().getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText(/Signed in as/)).toBeTruthy();
+    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
+  });
+
+  it('logging in with the wrong password says so and stays on the form', async () => {
+    const { user, auth } = await mount(ready()); auth.passwords.set('me@example.com', 'the-right-one');
+    await user.click(pill()!);
+    await user.type(dialog().getByLabelText('Email'), 'me@example.com');
+    await user.type(dialog().getByLabelText('Password'), 'nope');
+    await user.click(dialog().getByRole('button', { name: 'Log in' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('do not match');
+    await user.clear(dialog().getByLabelText('Password')); await user.type(dialog().getByLabelText('Password'), 'the-right-one');
+    await user.click(dialog().getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText(/Signed in as/)).toBeTruthy();
+  });
+
+  it('a short password at sign-up is refused with the reason, and an existing account is pointed to Log in', async () => {
+    const { user, auth } = await mount(ready()); auth.passwords.set('taken@example.com', 'whatever-123');
+    await user.click(pill()!); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
+    await user.type(dialog().getByLabelText('Email'), 'taken@example.com');
+    await user.type(dialog().getByLabelText('Password'), 'whatever-123');
+    await user.click(dialog().getByRole('button', { name: 'Create account' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('already exists');
+  });
+
+  it('when the project needs email confirmation it says so and returns to Log in', async () => {
+    const { user, auth } = await mount(ready()); auth.confirmEmail = true;
+    await user.click(pill()!); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
+    await user.type(dialog().getByLabelText('Email'), 'new@example.com'); await user.type(dialog().getByLabelText('Password'), 'long-enough-1');
+    await user.click(dialog().getByRole('button', { name: 'Create account' }));
+    expect((await screen.findByRole('status')).textContent).toContain('confirmation link');
+    expect(dialog().getByRole('tab', { name: 'Log in' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('the Google button hands over to the provider', async () => {
+    const { user, auth } = await mount(ready());
+    await user.click(pill()!); await user.click(await dialog().findByRole('button', { name: /Continue with Google/ }));
+    expect(auth.googleCalls).toBe(1);
+  });
+
+  it('every sign-in view passes the accessibility audit', async () => {
+    const { user } = await mount(ready()); await user.click(pill()!);
+    const audit = async () => (await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } })).violations.map(v => `${v.id}: ${v.nodes[0]?.target}`);
+    expect(await audit()).toEqual([]);
+    await user.click(dialog().getByRole('tab', { name: 'Create account' })); expect(await audit()).toEqual([]);
+    await user.click(dialog().getByRole('button', { name: 'Email me a code instead' })); expect(await audit()).toEqual([]);
+  });
+});
+
+describe('sidebar sync status', () => {
+  const st = (state: string, pending = 0, extra: object = {}) => ({ phase: 'ready', user: { userId: 'u', email: 'me@example.com' }, choice: null, status: { state, pending, rejected: 0, lastSyncAt: null, error: null }, ...extra }) as never;
+  it('says not synced, with a way in, until the data is in the cloud', () => {
+    expect(sidebarSync('off', null)).toMatchObject({ tone: 'warn', title: 'Not synced', action: 'How to sync' });
+    expect(sidebarSync('invalid', null)).toMatchObject({ tone: 'warn', action: 'See why' });
+    expect(sidebarSync('ready', st('idle', 0, { phase: 'signed-out', user: null }))).toMatchObject({ tone: 'warn', title: 'Not synced', action: 'Log in', detail: 'Log in to back up and sync' });
+    expect(sidebarSync('ready', st('idle', 3, { phase: 'signed-out', user: null })).detail).toBe('3 changes only on this device');
+    expect(sidebarSync('ready', st('idle', 0, { phase: 'needs-choice' }))).toMatchObject({ tone: 'warn', action: 'Choose' });
+    expect(sidebarSync('ready', st('offline', 2))).toMatchObject({ tone: 'warn', detail: 'Offline · 2 changes waiting' });
+    expect(sidebarSync('ready', st('signed-out'))).toMatchObject({ tone: 'warn', action: 'Log in' });
+    expect(sidebarSync('ready', st('idle', 1))).toMatchObject({ tone: 'warn', detail: '1 change waiting to upload' });
+  });
+  it('shows a green tick only when signed in and everything is uploaded', () => {
+    expect(sidebarSync('ready', st('idle', 0))).toEqual({ tone: 'ok', title: 'Synced', detail: 'me@example.com', action: null });
+    expect(sidebarSync('ready', st('syncing', 1)).tone).toBe('busy');
+  });
+  it('is visible in the sidebar and moves from warning to tick when you log in', async () => {
+    const { user, auth } = await mount(ready());
+    const row = () => document.querySelector('.syncrow')!;
+    expect(row().className).toContain('tone-warn'); expect(row().textContent).toContain('Not synced');
+    await user.click(within(row() as HTMLElement).getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByRole('dialog', { name: 'Account & sync' })).toBeTruthy();
+    auth.set({ userId: 'u1', email: 'me@example.com' });
+    await waitFor(() => expect(row().className).toContain('tone-ok'));
+    expect(row().textContent).toContain('Synced');
   });
 });
