@@ -19,6 +19,7 @@ Each app's README says exactly what has and has not been verified.
 - [Build the Mac app](#build-the-mac-app)
 - [Build the iPhone app](#build-the-iphone-app)
 - [Use another database](#use-another-database)
+- [Create a project with an AI](#create-a-project-with-an-ai)
 - [Repository layout](#repository-layout)
 - [Commands](#commands)
 - [Further reading](#further-reading)
@@ -68,9 +69,12 @@ The publishable key is safe to ship in an app. Never put the `service_role` key 
 
 **3. Set up sign-in** (Supabase dashboard → Authentication):
 
-- Email provider: **on**.
-- URL Configuration: Site URL `http://localhost:5173` (or wherever you host the web app), and add it to Redirect URLs.
-- Email Templates → Magic Link: add `{{ .Token }}` so the email contains the 6-digit code the apps ask for.
+- **Email** provider: **on**. This gives you email + password accounts and emailed one-time codes.
+- **URL Configuration**: Site URL `http://localhost:5173` (or wherever you host the web app), and add it to Redirect URLs.
+- **Email Templates**: add `{{ .Token }}` to the *Magic Link* template so emails contain the 6-digit code.
+- **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled.
+
+**Accounts and privacy.** Each person signs up (Google, email + password, or emailed code) and gets their own private data. It is one shared Postgres database, not one database per user: every row carries its owner, and database rules (row-level security) make it impossible to read or change anyone else's rows. Details and the checks that prove it: [`docs/06-sync-and-ios.md`](docs/06-sync-and-ios.md).
 
 **4. Check it.**
 
@@ -80,7 +84,13 @@ npm run sync:doctor
 
 It confirms the project is reachable, email sign-in is on, both tables exist and are closed to signed-out visitors, and tells you what to fix if not.
 
-**5. Sign in.** Restart the web app, open **Account & sync**, enter your email, then the code. A pill in the toolbar shows Synced / Syncing / Offline.
+**5. Log in.** Restart the web app. The bottom of the sidebar shows an amber **Not synced** warning with a **Log in** button until you are signed in; click it to continue with Google, log in or create an account with email + password, or get an emailed code. When everything is uploaded it turns into a green tick (**Synced**). If you are offline, or changes are waiting, it warns again and says how many.
+
+| Sign-in method | Web | Mac | iPhone |
+|---|---|---|---|
+| Email + password (create account, log in) | yes | yes | not yet |
+| Continue with Google | yes | not yet (needs a redirect back into the app) | not yet |
+| Emailed one-time code | yes | yes | yes |
 
 Notes: Supabase's built-in email sender allows only a few emails per hour, so use your own SMTP for real use. Free projects pause after about a week of inactivity; restore them from the dashboard.
 
@@ -135,6 +145,98 @@ Settings are never hard-coded; they come from `.env`.
 
 The server must enforce owner-only access, newest-write-wins, soft deletes, and a server-set `server_updated_at`; the Supabase migration is the reference. Plain Postgres works if it provides Supabase's `auth.users` and `auth.uid()`. Full details and troubleshooting: [`docs/07-setup-and-backends.md`](docs/07-setup-and-backends.md).
 
+## Create a project with an AI
+
+Any chatbot can write a project for you in Pace's JSON format.
+
+1. Copy the prompt below into ChatGPT, Claude, Gemini or similar, and replace the last line with a description of your project (goal, deadline, who is involved, what is already done).
+2. Save the reply as `my-project.json` (or copy it). If the chatbot wraps it in a code block, that is fine: copy only what is inside.
+3. In Pace press **⌘⇧I** (or **Import JSON**) and drop the file or paste the text. Pace shows a preview with any problems before anything is added, and nothing is changed if the file is invalid.
+
+````text
+You are helping me plan a project. Reply with ONE JSON document and nothing else:
+no explanation, no markdown.
+
+FORMAT
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "required, max 120 characters",
+    "shortDescription": "one line, max 200 characters",
+    "longDescription": "optional: a few short paragraphs, max 20000 characters",
+    "status": "active",
+    "dueDate": "YYYY-MM-DD (optional)",
+    "tasks": [ TASK, ... ],
+    "subprojects": [ PROJECT, ... ]
+  }
+}
+TASK = {
+  "title": "required, max 200 characters",
+  "shortDescription": "optional, max 200 characters",
+  "description": "optional, 2 to 4 sentences, max 10000 characters",
+  "priority": "none" | "low" | "medium" | "high",
+  "dueDate": "YYYY-MM-DD (optional)",
+  "tags": ["short", "words"],
+  "done": true | false,
+  "subtasks": [ TASK, ... ]
+}
+PROJECT inside "subprojects" has the same fields as "project" and may contain its
+own "subprojects".
+
+RULES
+- Valid JSON only: double quotes, no comments, no trailing commas.
+- Use only the fields above.
+- Only the smallest tasks (the ones with no subtasks) get ticked, so make them
+  concrete actions that can be finished in one sitting. Group them under parent
+  tasks, and nest as deep as the work really goes.
+- Never put "done" on a task that has subtasks. Set "done": true only for work I
+  tell you is already finished; leave it out otherwise.
+- Use "subprojects" for separate workstreams (for example Engineering and
+  Marketing) that deserve their own progress.
+- Include a dueDate only when I give a deadline or one clearly follows from it.
+  Dates must be real and in order.
+- Aim for 3 to 7 top-level tasks per project and 20 to 60 small tasks in total,
+  unless I ask for more or less.
+
+MY PROJECT
+<describe your project here>
+````
+
+The result should look like this (this exact example imports cleanly, and `npm test` checks that it stays valid):
+
+<!-- llm-example-start -->
+```json
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Plan a team offsite",
+    "shortDescription": "Two days, 12 people, end of June.",
+    "dueDate": "2027-06-25",
+    "tasks": [
+      {
+        "title": "Venue and travel",
+        "priority": "high",
+        "subtasks": [
+          { "title": "Shortlist three venues", "dueDate": "2027-04-10", "done": true },
+          { "title": "Book the venue", "dueDate": "2027-04-30" },
+          { "title": "Collect travel details", "subtasks": [
+            { "title": "Send the travel form" },
+            { "title": "Book trains for the Berlin group" }
+          ] }
+        ]
+      },
+      { "title": "Agenda", "subtasks": [
+        { "title": "Draft the two-day schedule", "tags": ["planning"] },
+        { "title": "Pick one facilitated session" }
+      ] }
+    ]
+  }
+}
+```
+<!-- llm-example-end -->
+
+**Sample files you can import right now:** [`schema/examples/product-launch.json`](schema/examples/product-launch.json) (a project with subprojects, nested tasks, priorities, tags and due dates), [`schema/sample-project.json`](schema/sample-project.json) (a larger one, also available as **Try a sample** on the home screen) and [`schema/fixtures/minimal.json`](schema/fixtures/minimal.json) (the smallest valid file). The full format is described in [`docs/03-data-model-and-json.md`](docs/03-data-model-and-json.md) and [`schema/project.schema.json`](schema/project.schema.json).
+
 ## Repository layout
 
 ```
@@ -155,7 +257,7 @@ design/         Interactive design prototype, and the logo masters (design/brand
 
 | Command | Does |
 |---|---|
-| `npm test` | 402 TypeScript tests |
+| `npm test` | 426 TypeScript tests |
 | `npm run typecheck` | Type-check every package |
 | `npm run ios:test` | 81 Swift tests (command line tools are enough) |
 | `npm run sync:doctor` | Check your Supabase project from the outside |

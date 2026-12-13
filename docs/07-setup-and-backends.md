@@ -33,6 +33,16 @@ If nothing is set, the web app is simply local-only. If something is half set, t
 4. `npm run sync:doctor`. It uses only the public key and checks that the project answers, email sign-in is on, new users are allowed, both tables exist and are closed to signed-out visitors.
 5. Start the web app (`npm run dev -w @pace/web`), open **Account & sync** and sign in.
 
+### Sign-in methods
+
+| Method | Supabase setting | Notes |
+|---|---|---|
+| Email + password | Authentication → Sign In / Providers → Email (on). Keep **Confirm email** on | With confirmation on, "Create account" says to open the link we emailed, then log in. Supabase enforces its own password rules (Authentication → Password security); the app also asks for 8+ characters |
+| Emailed code | Same provider; add `{{ .Token }}` to the *Magic Link* template | |
+| Google | Authentication → Sign In / Providers → Google: enable, paste the client ID and secret from a Google Cloud OAuth client of type *Web application* | In Google Cloud add `https://<ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. In Supabase add your app's address (for example `http://localhost:5173`) under URL Configuration → Redirect URLs. If the provider is not enabled the app shows "Google sign-in is not enabled for this project" |
+
+Not yet: Google in the Mac app (it needs the browser to hand the result back to the app, via a custom URL scheme or a local callback), and password or Google sign-in in the iPhone app. Both can sign in with an emailed code, or you can create the account on the web first.
+
 ## 3. Using a different Supabase project
 
 Change the two `VITE_SUPABASE_*` values in `.env`, apply the migration to the new project, run `npm run sync:doctor`, restart the dev server. For iOS also run `npm run ios:config` and rebuild; for the Mac app rebuild (settings are compiled in). A device that signs in to a different account first removes the previous account's data, so accounts never mix.

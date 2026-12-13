@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Launch the mobile app",
+    "shortDescription": "Ship version 1.0 to the App Store and Google Play by the end of March.",
+    "longDescription": "Goal: a public 1.0 release with sign-in, offline mode and a first-run tour.\n\nOut of scope: tablet layouts, payments.",
+    "status": "active",
+    "dueDate": "2027-03-31",
+    "tasks": [
+      {
+        "title": "Product",
+        "shortDescription": "Decide exactly what ships.",
+        "priority": "high",
+        "subtasks": [
+          { "title": "Write the 1.0 scope", "description": "One page: what is in, what is explicitly out. Share with the team for sign-off.", "done": true },
+          { "title": "Agree the success measures", "dueDate": "2027-01-15", "tags": ["metrics"] },
+          {
+            "title": "First-run tour",
+            "subtasks": [
+              { "title": "Draft the five screens", "priority": "medium" },
+              { "title": "Review with two real users", "dueDate": "2027-02-05" }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Release checklist",
+        "priority": "medium",
+        "subtasks": [
+          { "title": "Final regression pass", "dueDate": "2027-03-10", "tags": ["qa"] },
+          { "title": "Submit to App Store review", "dueDate": "2027-03-14", "priority": "high" },
+          { "title": "Submit to Google Play review", "dueDate": "2027-03-14", "priority": "high" },
+          { "title": "Announce to the mailing list", "dueDate": "2027-03-31" }
+        ]
+      }
+    ],
+    "subprojects": [
+      {
+        "name": "Engineering",
+        "shortDescription": "Build, test and harden the app.",
+        "tasks": [
+          {
+            "title": "Sign-in",
+            "subtasks": [
+              { "title": "Email and password", "done": true },
+              { "title": "Sign in with Google" },
+              { "title": "Password reset email", "tags": ["backend"] }
+            ]
+          },
+          {
+            "title": "Offline mode",
+            "priority": "high",
+            "subtasks": [
+              { "title": "Local database" },
+              { "title": "Upload queue that survives a restart" },
+              { "title": "Show sync status in the toolbar" }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Marketing",
+        "shortDescription": "Store listing, screenshots and launch week.",
+        "tasks": [
+          { "title": "Store listing text", "dueDate": "2027-03-01" },
+          { "title": "Screenshots for six screen sizes", "dueDate": "2027-03-05", "tags": ["design"] },
+          { "title": "Launch-week social posts" }
+        ]
+      }
+    ]
+  }
+}
