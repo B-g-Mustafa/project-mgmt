@@ -11,7 +11,8 @@ import { at, device, mkProject, mkTask, seedMutations } from './helpers';
  * Two devices syncing through the REAL migration (supabase/migrations/0001_init.sql) running in an in-process
  * Postgres. This is the closest thing to production that runs without a Supabase account.
  */
-const migration = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../supabase/migrations/0001_init.sql'), 'utf8');
+const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../../../supabase/migrations');
+const migration = ['0001_init.sql', '0002_project_priority.sql'].map(f => readFileSync(join(migrationsDir, f), 'utf8')).join('\n');
 const USER = '11111111-1111-1111-1111-111111111111';
 
 let db: PGlite;

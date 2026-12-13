@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { positionBetween, type Project, type Task, Workspace } from '../src';
 
 const NOW = '2026-12-01T00:00:00.000Z';
-const mkProject = (id: string, parentId: string | null): Project => ({ id, parentId, position: positionBetween(null, null), name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null });
+const mkProject = (id: string, parentId: string | null): Project => ({ id, parentId, position: positionBetween(null, null), name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null });
 const mkTask = (id: string, projectId: string, parentId: string | null, done: boolean): Task => ({ id, projectId, parentId, position: positionBetween(null, null), title: id, shortDescription: '', description: '', done, completedAt: done ? NOW : null, dueDate: null, priority: 0, tags: [], collapsed: false, createdAt: NOW, updatedAt: NOW, deletedAt: null });
 
 type Op =

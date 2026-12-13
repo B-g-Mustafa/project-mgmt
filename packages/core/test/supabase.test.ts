@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fromProjectRow, fromTaskRow, toProjectRow, toTaskRow, type Project, type Task } from '../src';
 
-const migration = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../supabase/migrations/0001_init.sql'), 'utf8');
+const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../../../supabase/migrations');
+const migration = ['0001_init.sql', '0002_project_priority.sql'].map(f => readFileSync(join(migrationsDir, f), 'utf8')).join('\n');
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
 
@@ -25,7 +26,7 @@ async function insert(table: 'projects' | 'tasks', input: object, onConflict = f
 }
 const rows = async (table: string) => (await db.query<{ r: Record<string, unknown> }>(`select to_jsonb(t) as r from public.${table} t order by id`)).rows.map(x => x.r);
 
-const project: Project = { id: 'P1', parentId: null, position: 'a0', name: 'Website', shortDescription: 's', longDescription: 'l', status: 'active', color: '#257de0', dueDate: '2027-03-31', createdAt: '2026-11-02T09:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', deletedAt: null };
+const project: Project = { id: 'P1', parentId: null, position: 'a0', name: 'Website', shortDescription: 's', longDescription: 'l', status: 'active', color: '#257de0', priority: 0, dueDate: '2027-03-31', createdAt: '2026-11-02T09:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', deletedAt: null };
 const task: Task = { id: 'T1', projectId: 'P1', parentId: null, position: 'a0', title: 'Hero', shortDescription: '', description: 'd', done: true, completedAt: '2026-12-03T10:00:00.000Z', dueDate: '2026-12-20', priority: 3, tags: ['ui', 'web'], collapsed: false, createdAt: '2026-11-02T09:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z', deletedAt: null };
 
 beforeAll(async () => {

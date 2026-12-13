@@ -98,14 +98,14 @@ export class Pace {
   redoLabel(): string | null { return this.redoStack.at(-1)?.label ?? null; }
 
   // ───────────── project commands ─────────────
-  createProject(o: { name: string; shortDescription?: string; longDescription?: string; color?: string | null; dueDate?: string | null; parentId?: string | null }): Project {
+  createProject(o: { name: string; shortDescription?: string; longDescription?: string; color?: string | null; priority?: Project['priority']; dueDate?: string | null; parentId?: string | null }): Project {
     const now = this.o.now();
     const parentId = o.parentId ?? null;
     const sibs = this.ws.subprojects(parentId);
     const p: Project = {
       id: this.o.newId(), parentId, position: positionBetween(sibs.at(-1)?.position ?? null, null),
       name: this.text(o.name, 120, 'Project name', true), shortDescription: this.text(o.shortDescription ?? '', 200, 'Short description'),
-      longDescription: this.text(o.longDescription ?? '', 20000, 'Long description'), status: 'active', color: this.color(o.color ?? null),
+      longDescription: this.text(o.longDescription ?? '', 20000, 'Long description'), status: 'active', color: this.color(o.color ?? null), priority: this.priority(o.priority ?? 0),
       dueDate: this.date(o.dueDate ?? null), createdAt: now, updatedAt: now, deletedAt: null,
     };
     this.commit('New project', ws => ws.addProject(p));
@@ -118,6 +118,7 @@ export class Pace {
     if (patch.shortDescription !== undefined) clean.shortDescription = this.text(patch.shortDescription, 200, 'Short description');
     if (patch.longDescription !== undefined) clean.longDescription = this.text(patch.longDescription, 20000, 'Long description');
     if (patch.color !== undefined) clean.color = this.color(patch.color);
+    if (patch.priority !== undefined) clean.priority = this.priority(patch.priority);
     if (patch.dueDate !== undefined) clean.dueDate = this.date(patch.dueDate);
     this.commit('Edit project', ws => ws.updateProject(id, clean, this.o.now()), coalesce && `${coalesce}:${id}`);
   }
@@ -347,6 +348,10 @@ export class Pace {
     if (v === null || v === '') return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) throw new ValidationError('Dates must look like 2027-03-31');
     return v;
+  }
+  private priority(v: number): Project['priority'] {
+    if (!Number.isInteger(v) || v < 0 || v > 3) throw new ValidationError('Priority must be none, low, medium or high');
+    return v as Project['priority'];
   }
   private color(v: string | null): string | null {
     if (v === null) return null;

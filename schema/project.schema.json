@@ -60,6 +60,11 @@
           "enum": ["active", "paused", "archived"],
           "default": "active"
         },
+        "priority": {
+          "enum": ["none", "low", "medium", "high"],
+          "default": "none",
+          "description": "How much the project matters. Shown as ! (low), !! (medium), !!! (high)."
+        },
         "color": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",

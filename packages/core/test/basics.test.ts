@@ -40,7 +40,7 @@ describe('ulid', () => {
   it('does not collide across many ids', () => { const s = new Set(Array.from({ length: 10_000 }, newId)); expect(s.size).toBe(10_000); });
 });
 
-const proj: Project = { id: 'p1', parentId: null, position: 'a0', name: 'P', shortDescription: 's', longDescription: 'l', status: 'paused', color: '#257de0', dueDate: '2027-01-01', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z', deletedAt: null };
+const proj: Project = { id: 'p1', parentId: null, position: 'a0', name: 'P', shortDescription: 's', longDescription: 'l', status: 'paused', color: '#257de0', priority: 0, dueDate: '2027-01-01', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z', deletedAt: null };
 const task: Task = { id: 't1', projectId: 'p1', parentId: null, position: 'a0', title: 'T', shortDescription: '', description: 'd', done: true, completedAt: '2026-12-03T10:00:00.000Z', dueDate: null, priority: 2, tags: ['a', 'b'], collapsed: true, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-03T10:00:00.000Z', deletedAt: null };
 
 describe('sync rows', () => {

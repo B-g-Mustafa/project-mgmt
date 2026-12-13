@@ -4,7 +4,7 @@ import type { Project, Task } from '@pace/core';
 import { describe, expect, it } from 'vitest';
 import { IndexedDbStore, MIGRATIONS, type Migration } from '../src';
 
-const proj = (id: string): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null });
+const proj = (id: string): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null });
 const task = (id: string): Task => ({ id, projectId: 'p1', parentId: null, position: 'a0', title: id, shortDescription: '', description: '', done: true, completedAt: '2026-12-02T00:00:00.000Z', dueDate: null, priority: 2, tags: ['x'], collapsed: false, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null });
 
 // a hypothetical second schema version: adds a store and rewrites every task in place

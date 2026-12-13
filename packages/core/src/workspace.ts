@@ -8,7 +8,7 @@ export class IntegrityError extends Error {
 
 const ROOT = ''; // key for "top-level projects"
 const cloneTask = (t: Task): Task => ({ ...t, tags: [...t.tags] });
-const cloneProject = (p: Project): Project => ({ ...p });
+const cloneProject = (p: Project): Project => ({ ...p, priority: (p.priority ?? 0) as Project['priority'] });   // data saved before projects had a priority has none
 const empty = (): Mutation => ({ tasks: [], projects: [], reopened: [] });
 
 /** Insert id keeping `list` sorted by position. */

@@ -9,7 +9,7 @@ export { LIMITS };
 /** Must equal the property names in schema/project.schema.json (a test enforces this). */
 export const KNOWN_KEYS = {
   file: ['$schema', 'schemaVersion', 'project', 'projects'],
-  project: ['id', 'name', 'shortDescription', 'longDescription', 'status', 'color', 'dueDate', 'createdAt', 'tasks', 'subprojects'],
+  project: ['id', 'name', 'shortDescription', 'longDescription', 'status', 'color', 'priority', 'dueDate', 'createdAt', 'tasks', 'subprojects'],
   task: ['id', 'title', 'shortDescription', 'description', 'done', 'dueDate', 'priority', 'tags', 'createdAt', 'completedAt', 'subtasks'],
 } as const;
 
@@ -134,12 +134,17 @@ export function parseProjectFile(text: string, opts: ImportOptions = {}): Import
         if (typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)) color = raw.color;
         else err(`${f.path}/color`, 'must be a hex colour like #2F5BEA');
       }
+      let priority: Priority = 0;
+      if (raw.priority !== undefined) {
+        const ix = PRIORITY_NAMES.indexOf(raw.priority as never);
+        if (ix < 0) err(`${f.path}/priority`, 'must be none, low, medium or high'); else priority = ix as Priority;
+      }
       projects.push({
         id, parentId: f.parentId, position: f.position,
         name: str(raw.name, `${f.path}/name`, 120, true),
         shortDescription: str(raw.shortDescription, `${f.path}/shortDescription`, 200),
         longDescription: str(raw.longDescription, `${f.path}/longDescription`, 20000),
-        status, color, dueDate: date(raw.dueDate, `${f.path}/dueDate`),
+        status, color, priority, dueDate: date(raw.dueDate, `${f.path}/dueDate`),
         createdAt: stamp(raw.createdAt, `${f.path}/createdAt`) ?? now, updatedAt: now, deletedAt: null,
       });
       for (const [key, kind] of [['tasks', 'task'], ['subprojects', 'project']] as const) {

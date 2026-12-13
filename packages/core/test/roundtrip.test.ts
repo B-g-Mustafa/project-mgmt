@@ -48,7 +48,7 @@ describe('export → import round trip', () => {
   });
 
   const chain = (n: number) => {
-    const projects = [{ id: 'p', parentId: null, position: 'a0', name: 'P', shortDescription: '', longDescription: '', status: 'active' as const, color: null, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null }];
+    const projects = [{ id: 'p', parentId: null, position: 'a0', name: 'P', shortDescription: '', longDescription: '', status: 'active' as const, color: null, priority: 0 as const, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null }];
     const ts = Array.from({ length: n }, (_, i) => ({ id: `t${i}`, projectId: 'p', parentId: i ? `t${i - 1}` : null, position: 'a0', title: `t${i}`, shortDescription: '', description: '', done: false, completedAt: null, dueDate: null, priority: 0 as const, tags: [], collapsed: false, createdAt: NOW, updatedAt: NOW, deletedAt: null }));
     return Workspace.from(projects, ts);
   };

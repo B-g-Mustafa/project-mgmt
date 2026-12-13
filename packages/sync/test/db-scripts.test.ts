@@ -41,10 +41,10 @@ describe('applyMigrations', () => {
   it('applies the real migration once; running it again changes nothing', async () => {
     const { db, query } = await fresh();
     const first = await applyMigrations({ query, dir: REAL });
-    expect(first.applied).toEqual(['0001_init.sql']);
+    expect(first.applied).toEqual(['0001_init.sql', '0002_project_priority.sql']);
     expect(await tables(db)).toEqual(expect.arrayContaining(['projects', 'tasks', 'pace_migrations']));
     const second = await applyMigrations({ query, dir: REAL });
-    expect(second).toEqual({ applied: [], skipped: ['0001_init.sql'] });
+    expect(second).toEqual({ applied: [], skipped: ['0001_init.sql', '0002_project_priority.sql'] });
   });
 
   it('applies new files only, in filename order', async () => {

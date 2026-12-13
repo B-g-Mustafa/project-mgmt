@@ -18,7 +18,7 @@ describe('projects', () => {
   it('creates, validates, nests and counts', async () => {
     const { pace } = await make();
     const a = pace.createProject({ name: 'A' });
-    const b = pace.createProject({ name: 'B', parentId: a.id, color: '#257de0', dueDate: '2027-01-01' });
+    const b = pace.createProject({ name: 'B', parentId: a.id, color: '#257de0', priority: 0, dueDate: '2027-01-01' });
     expect(pace.projectList().map(x => [x.project.name, x.depth])).toEqual([['A', 0], ['B', 1]]);
     expect(pace.projectPath(b.id).map(p => p.name)).toEqual(['A', 'B']);
     expect(() => pace.createProject({ name: '  ' })).toThrow(ValidationError);
@@ -403,7 +403,7 @@ describe('sibling ordering-key collisions (two devices inserted at the same spot
   /** a, b, c, d all share the key "a0"; ids break the tie, so they display in this order */
   async function tied() {
     const store = new MemoryStore();
-    await store.applyRemote([{ id: 'p', parentId: null, position: 'a0', name: 'P', shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null }], ['a', 'b', 'c', 'd'].map(i => ent(i)));
+    await store.applyRemote([{ id: 'p', parentId: null, position: 'a0', name: 'P', shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0, dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null }], ['a', 'b', 'c', 'd'].map(i => ent(i)));
     const m = await make({ store });
     return { ...m, store };
   }
@@ -547,5 +547,19 @@ describe('backup of everything', () => {
   it('refuses to make an empty backup that could not be imported', async () => {
     const { pace } = await make();
     expect(() => pace.exportAll()).toThrow(/nothing to back up/);
+  });
+});
+
+describe('project priority', () => {
+  it('is set when creating or editing a project, validated, and undoable', async () => {
+    const { pace } = await make();
+    const p = pace.createProject({ name: 'Urgent one', priority: 3 });
+    expect(pace.workspace.getProject(p.id)!.priority).toBe(3);
+    pace.updateProject(p.id, { priority: 1 });
+    expect(pace.workspace.getProject(p.id)!.priority).toBe(1);
+    expect(() => pace.updateProject(p.id, { priority: 4 as never })).toThrow(/Priority/);
+    expect(() => pace.createProject({ name: 'x', priority: -1 as never })).toThrow(/Priority/);
+    pace.undo();
+    expect(pace.workspace.getProject(p.id)!.priority).toBe(3);
   });
 });

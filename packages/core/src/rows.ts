@@ -4,7 +4,7 @@ import type { Priority, Project, ProjectStatus, Task } from './types';
 /** Row shapes of supabase/migrations/0001_init.sql (snake_case). `owner_id` is set by the database default. */
 export interface ProjectRow {
   id: string; parent_id: string | null; position: string; name: string; short_description: string;
-  long_description: string; status: ProjectStatus; color: string | null; due_date: string | null;
+  long_description: string; status: ProjectStatus; color: string | null; priority?: number; due_date: string | null;
   created_at: string; client_updated_at: string; deleted_at: string | null; server_updated_at?: string;
 }
 export interface TaskRow {
@@ -18,12 +18,12 @@ const nz = (s: string | null | undefined): string | null => (s ? normIso(s) : nu
 
 export const toProjectRow = (p: Project): ProjectRow => ({
   id: p.id, parent_id: p.parentId, position: p.position, name: p.name, short_description: p.shortDescription,
-  long_description: p.longDescription, status: p.status, color: p.color, due_date: p.dueDate,
+  long_description: p.longDescription, status: p.status, color: p.color, priority: p.priority, due_date: p.dueDate,
   created_at: p.createdAt, client_updated_at: p.updatedAt, deleted_at: p.deletedAt,
 });
 export const fromProjectRow = (r: ProjectRow): Project => ({
   id: r.id, parentId: r.parent_id, position: r.position, name: r.name, shortDescription: r.short_description,
-  longDescription: r.long_description, status: r.status, color: r.color, dueDate: r.due_date,
+  longDescription: r.long_description, status: r.status, color: r.color, priority: (r.priority ?? 0) as Priority, dueDate: r.due_date,
   createdAt: normIso(r.created_at), updatedAt: normIso(r.client_updated_at), deletedAt: nz(r.deleted_at),
 });
 export const toTaskRow = (t: Task): TaskRow => ({

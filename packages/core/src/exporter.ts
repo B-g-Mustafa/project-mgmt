@@ -24,6 +24,7 @@ function projectObj(p: Project): TaskJson {
   if (p.longDescription) o.longDescription = p.longDescription;
   o.status = p.status;
   if (p.color) o.color = p.color;
+  if (p.priority) o.priority = PRIORITY_NAMES[p.priority];
   if (p.dueDate) o.dueDate = p.dueDate;
   o.createdAt = p.createdAt;
   return o;

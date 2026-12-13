@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { IndexedDbStore, SqlLocalStore } from '../src';
 import { NodeSqliteDriver } from './helpers/node-sqlite';
 
-const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
+const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
 const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, projectId: 'p1', parentId: null, position: 'a0', title: id, shortDescription: '', description: '', done: false, completedAt: null, dueDate: null, priority: 0, tags: ['x'], collapsed: false, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
 
 const impls: Array<[string, () => Promise<LocalStore>]> = [

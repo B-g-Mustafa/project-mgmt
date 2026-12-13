@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SQL_MIGRATIONS, SqlLocalStore, SyncController, Pace } from '../src';
 import { NodeSqliteDriver } from './helpers/node-sqlite';
 
-const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
+const proj = (id: string, extra: Partial<Project> = {}): Project => ({ id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0, dueDate: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
 const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, projectId: 'p1', parentId: null, position: 'a0', title: id, shortDescription: '', description: '', done: false, completedAt: null, dueDate: null, priority: 0, tags: [], collapsed: false, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', deletedAt: null, ...extra });
 const userVersion = async (d: NodeSqliteDriver) => Number((await d.select<{ user_version: number }>('PRAGMA user_version'))[0]!.user_version);
 const tableNames = async (d: NodeSqliteDriver) => (await d.select<{ name: string }>(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)).map(r => r.name);
@@ -30,7 +30,7 @@ describe('SqlLocalStore', () => {
     expect(all.tasks[0]).toMatchObject({ title: 'Ünï "quoted" \'single\' ✓; DROP TABLE tasks;--', tags: ['a', 'b'], done: true, priority: 3, collapsed: true });
     expect(await b.outboxSize()).toBe(2);
     expect(await b.getMeta('cursor')).toBe('x');
-    expect(await userVersion(d2)).toBe(1);
+    expect(await userVersion(d2)).toBe(SQL_MIGRATIONS.length);
   });
 
   it('a batch is all-or-nothing: one bad row saves nothing and queues nothing', async () => {
@@ -70,13 +70,24 @@ describe('SqlLocalStore', () => {
 });
 
 describe('SQLite schema upgrades', () => {
+  it('a database created before projects had a priority upgrades in place: nothing lost, priority starts at none', async () => {
+    const d = new NodeSqliteDriver();
+    d.db.exec(SQL_MIGRATIONS[0]!.join(';\n')); d.db.exec('PRAGMA user_version = 1');                                  // exactly what the first release created
+    d.db.exec(`INSERT INTO projects VALUES ('p1', NULL, 'a0', 'Old project', '', '', 'active', '#00b894', NULL, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', NULL)`);
+    const s = await SqlLocalStore.open(d);
+    expect((await s.loadAll()).projects[0]).toMatchObject({ id: 'p1', name: 'Old project', color: '#00b894', priority: 0 });
+    await s.commit([proj('p2', { priority: 3 })], []);
+    expect((await s.getProjects(['p2']))[0]!.priority).toBe(3);
+    expect((await s.peekOutbox(5)).projects[0]).toMatchObject({ id: 'p2', priority: 3 });                          // and it is what gets uploaded
+  });
+
   const v2: string[] = ['ALTER TABLE tasks ADD COLUMN note TEXT', `UPDATE tasks SET title = title || ' (migrated)'`];
 
   it('upgrading keeps every row and queue entry, and runs only the new steps', async () => {
     const d = new NodeSqliteDriver();
     const old = await SqlLocalStore.open(d); await old.commit([proj('p1')], [task('t1')]);
     await SqlLocalStore.open(d, [...SQL_MIGRATIONS, v2]);
-    expect(await userVersion(d)).toBe(2);
+    expect(await userVersion(d)).toBe(SQL_MIGRATIONS.length + 1);
     const again = await SqlLocalStore.open(d, [...SQL_MIGRATIONS, v2]);                               // reopening must not run step 2 again
     expect((await again.loadAll()).tasks[0]!.title).toBe('t1 (migrated)');
     expect(await again.outboxSize()).toBe(2);
@@ -86,7 +97,7 @@ describe('SQLite schema upgrades', () => {
     const d = new NodeSqliteDriver();
     const old = await SqlLocalStore.open(d); await old.commit([proj('p1')], [task('t1')]);
     await expect(SqlLocalStore.open(d, [...SQL_MIGRATIONS, ['CREATE TABLE half (x)', 'ALTER TABLE tasks ADD COLUMN y TEXT', 'THIS IS NOT SQL']])).rejects.toBeTruthy();
-    expect(await userVersion(d)).toBe(1);
+    expect(await userVersion(d)).toBe(SQL_MIGRATIONS.length);
     expect(await tableNames(d)).not.toContain('half');
     expect((await (await SqlLocalStore.open(d)).loadAll()).tasks.map(t => t.id)).toEqual(['t1']);
   });
@@ -94,7 +105,7 @@ describe('SQLite schema upgrades', () => {
   it('a file from a newer version is refused and left alone', async () => {
     const d = new NodeSqliteDriver(); await SqlLocalStore.open(d, [...SQL_MIGRATIONS, v2]);
     await expect(SqlLocalStore.open(d)).rejects.toThrow(/newer version of Pace/);
-    expect(await userVersion(d)).toBe(2);
+    expect(await userVersion(d)).toBe(SQL_MIGRATIONS.length + 1);
   });
 });
 

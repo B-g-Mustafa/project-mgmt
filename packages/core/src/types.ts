@@ -16,6 +16,8 @@ export interface Project {
   longDescription: string;
   status: ProjectStatus;
   color: string | null;
+  /** 0 none, 1 low (!), 2 medium (!!), 3 high (!!!). Same scale as task priority. */
+  priority: Priority;
   dueDate: string | null; // YYYY-MM-DD
   createdAt: string; // ISO 8601 UTC, normalised (toISOString)
   updatedAt: string;
@@ -56,7 +58,7 @@ export type TaskPatch = Partial<
   Pick<Task, 'title' | 'shortDescription' | 'description' | 'dueDate' | 'priority' | 'tags' | 'collapsed'>
 >;
 export type ProjectPatch = Partial<
-  Pick<Project, 'name' | 'shortDescription' | 'longDescription' | 'status' | 'color' | 'dueDate'>
+  Pick<Project, 'name' | 'shortDescription' | 'longDescription' | 'status' | 'color' | 'priority' | 'dueDate'>
 >;
 
 /** What a mutating Workspace call changed, ready to hand to a persistence/sync layer. */

@@ -11,7 +11,7 @@ const mkTask = (id: string, projectId: string, parentId: string | null, position
   dueDate: null, priority: 0, tags: [], collapsed: false, createdAt: NOW, updatedAt: NOW, deletedAt: null, ...extra,
 });
 const mkProject = (id: string, parentId: string | null, position: string): Project => ({
-  id, parentId, position, name: id, shortDescription: '', longDescription: '', status: 'active', color: null,
+  id, parentId, position, name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0,
   dueDate: null, createdAt: NOW, updatedAt: NOW, deletedAt: null,
 });
 

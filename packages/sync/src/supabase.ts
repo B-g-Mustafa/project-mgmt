@@ -95,7 +95,8 @@ export function toAuthError(e: unknown): AuthError {
 }
 
 export class SupabaseAuth implements AuthProvider {
-  constructor(private readonly auth: SupabaseAuthLike, private readonly redirectTo?: string) {}
+  /** `opts.google` replaces the browser redirect where there is no page to redirect (the Mac app opens the system browser instead). */
+  constructor(private readonly auth: SupabaseAuthLike, private readonly redirectTo?: string, private readonly opts: { google?: () => Promise<void> } = {}) {}
   private static map(s: { user: { id: string; email?: string | null } } | null): AuthSession | null { return s ? { userId: s.user.id, email: s.user.email ?? null } : null; }
   async getSession() { return SupabaseAuth.map((await this.auth.getSession()).data.session); }
   onChange(cb: (s: AuthSession | null) => void) {
@@ -129,6 +130,7 @@ export class SupabaseAuth implements AuthProvider {
     return { session, needsConfirmation: session === null };
   }
   async signInWithGoogle() {
+    if (this.opts.google) { try { return await this.opts.google(); } catch (e) { throw toAuthError(e); } }
     let res; try { res = await this.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectTo } }); } catch (e) { throw toAuthError(e); }
     if (res.error) throw toAuthError(res.error);
   }

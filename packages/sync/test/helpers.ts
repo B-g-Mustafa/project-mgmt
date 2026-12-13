@@ -7,7 +7,7 @@ export const T0 = Date.parse('2026-12-10T10:00:00.000Z');
 export const at = (min: number) => new Date(T0 + min * 60_000).toISOString();
 
 export const mkProject = (id: string, extra: Partial<Project> = {}): Project => ({
-  id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null,
+  id, parentId: null, position: 'a0', name: id, shortDescription: '', longDescription: '', status: 'active', color: null, priority: 0,
   dueDate: null, createdAt: at(0), updatedAt: at(0), deletedAt: null, ...extra,
 });
 export const mkTask = (id: string, projectId: string, parentId: string | null = null, extra: Partial<Task> = {}): Task => ({

@@ -38,16 +38,19 @@ export const SQL_MIGRATIONS: readonly string[][] = [[
   `CREATE TABLE outbox_tasks (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, updated_at TEXT NOT NULL)`,
   `CREATE TABLE rejected (n INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, id TEXT NOT NULL, reason TEXT NOT NULL)`,
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID`,
+], [
+  // 2: projects get a priority (0 none … 3 high)
+  `ALTER TABLE projects ADD COLUMN priority INTEGER NOT NULL DEFAULT 0`,
 ]];
 
 type Row = Record<string, SqlValue>;
 const s = (v: SqlValue) => v as string, sn = (v: SqlValue) => v as string | null;
-const projectOf = (r: Row): Project => ({ id: s(r.id!), parentId: sn(r.parent_id!), position: s(r.position!), name: s(r.name!), shortDescription: s(r.short_description!), longDescription: s(r.long_description!), status: s(r.status!) as ProjectStatus, color: sn(r.color!), dueDate: sn(r.due_date!), createdAt: s(r.created_at!), updatedAt: s(r.updated_at!), deletedAt: sn(r.deleted_at!) });
+const projectOf = (r: Row): Project => ({ id: s(r.id!), parentId: sn(r.parent_id!), position: s(r.position!), name: s(r.name!), shortDescription: s(r.short_description!), longDescription: s(r.long_description!), status: s(r.status!) as ProjectStatus, color: sn(r.color!), priority: (Number(r.priority ?? 0)) as Priority, dueDate: sn(r.due_date!), createdAt: s(r.created_at!), updatedAt: s(r.updated_at!), deletedAt: sn(r.deleted_at!) });
 const taskOf = (r: Row): Task => ({ id: s(r.id!), projectId: s(r.project_id!), parentId: sn(r.parent_id!), position: s(r.position!), title: s(r.title!), shortDescription: s(r.short_description!), description: s(r.description!), done: r.done === 1, completedAt: sn(r.completed_at!), dueDate: sn(r.due_date!), priority: r.priority as Priority, tags: JSON.parse(s(r.tags!)) as string[], collapsed: r.collapsed === 1, createdAt: s(r.created_at!), updatedAt: s(r.updated_at!), deletedAt: sn(r.deleted_at!) });
 
-const PCOLS = 'id, parent_id, position, name, short_description, long_description, status, color, due_date, created_at, updated_at, deleted_at';
+const PCOLS = 'id, parent_id, position, name, short_description, long_description, status, color, priority, due_date, created_at, updated_at, deleted_at';
 const TCOLS = 'id, project_id, parent_id, position, title, short_description, description, done, completed_at, due_date, priority, tags, collapsed, created_at, updated_at, deleted_at';
-const upsertProject = (p: Project): SqlStatement => ({ sql: `INSERT OR REPLACE INTO projects (${PCOLS}) VALUES (${Array(12).fill('?').join(',')})`, params: [p.id, p.parentId, p.position, p.name, p.shortDescription, p.longDescription, p.status, p.color, p.dueDate, p.createdAt, p.updatedAt, p.deletedAt] });
+const upsertProject = (p: Project): SqlStatement => ({ sql: `INSERT OR REPLACE INTO projects (${PCOLS}) VALUES (${Array(13).fill('?').join(',')})`, params: [p.id, p.parentId, p.position, p.name, p.shortDescription, p.longDescription, p.status, p.color, p.priority, p.dueDate, p.createdAt, p.updatedAt, p.deletedAt] });
 const upsertTask = (t: Task): SqlStatement => ({ sql: `INSERT OR REPLACE INTO tasks (${TCOLS}) VALUES (${Array(16).fill('?').join(',')})`, params: [t.id, t.projectId, t.parentId, t.position, t.title, t.shortDescription, t.description, t.done ? 1 : 0, t.completedAt, t.dueDate, t.priority, JSON.stringify(t.tags), t.collapsed ? 1 : 0, t.createdAt, t.updatedAt, t.deletedAt] });
 // INSERT OR REPLACE on the UNIQUE id removes the old queue entry and appends a new one, so the queue holds one entry per id, newest last
 const queue = (table: Table, id: string, updatedAt: string): SqlStatement => ({ sql: `INSERT OR REPLACE INTO outbox_${table} (id, updated_at) VALUES (?, ?)`, params: [id, normIso(updatedAt)] });
