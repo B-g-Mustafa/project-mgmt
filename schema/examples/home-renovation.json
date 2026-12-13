@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Renovate the flat",
+    "shortDescription": "Kitchen, bathroom and living room, finished before the end of March.",
+    "longDescription": "Budget: 18,000. Contractor starts 11 January.\n\nOrder anything with a long delivery time first.",
+    "status": "active",
+    "color": "#2F5BEA",
+    "dueDate": "2027-03-31",
+    "tasks": [
+      {
+        "title": "Planning and budget",
+        "priority": "high",
+        "subtasks": [
+          { "title": "Set the total budget", "done": true },
+          { "title": "Get three contractor quotes", "done": true },
+          { "title": "Sign the contract", "dueDate": "2026-12-10", "priority": "high", "tags": ["urgent"] },
+          { "title": "Apply for the building permit", "dueDate": "2026-12-22", "priority": "high" }
+        ]
+      },
+      {
+        "title": "Choose materials",
+        "subtasks": [
+          { "title": "Kitchen tiles", "dueDate": "2026-12-23", "tags": ["order-early"] },
+          { "title": "Bathroom fixtures", "dueDate": "2026-12-28" },
+          {
+            "title": "Flooring",
+            "subtasks": [
+              { "title": "Visit the showroom", "done": true },
+              { "title": "Order samples", "dueDate": "2026-12-21" },
+              { "title": "Place the order", "dueDate": "2027-01-04", "priority": "medium" }
+            ]
+          }
+        ]
+      }
+    ],
+    "subprojects": [
+      {
+        "name": "Kitchen",
+        "shortDescription": "Full replacement.",
+        "tasks": [
+          { "title": "Measure and finalise the layout", "done": true },
+          { "title": "Order cabinets", "dueDate": "2026-12-20", "priority": "high" },
+          { "title": "Plumbing rough-in", "dueDate": "2027-01-18" },
+          { "title": "Install worktop and sink", "dueDate": "2027-02-05" },
+          { "title": "Final clean and snag list", "dueDate": "2027-02-12" }
+        ]
+      },
+      {
+        "name": "Bathroom",
+        "tasks": [
+          { "title": "Demolition", "dueDate": "2027-01-12" },
+          {
+            "title": "Waterproofing and tiling",
+            "priority": "high",
+            "subtasks": [
+              { "title": "Waterproof membrane" },
+              { "title": "Wall tiles" },
+              { "title": "Floor tiles" }
+            ]
+          },
+          { "title": "Fit the shower and toilet", "dueDate": "2027-02-20" }
+        ]
+      },
+      {
+        "name": "Living room",
+        "shortDescription": "Paint and lighting only.",
+        "tasks": [
+          { "title": "Choose paint colours", "done": true },
+          { "title": "Paint walls and ceiling", "dueDate": "2027-03-05" },
+          { "title": "New ceiling lights", "dueDate": "2027-03-12", "tags": ["electrician"] }
+        ]
+      }
+    ]
+  }
+}
