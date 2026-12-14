@@ -53,13 +53,14 @@ async function mount(config: SyncConfig, opts: { remote?: FakeRemote; withData?:
   return { user, pace, controller, auth, remote, store };
 }
 const ready = (): SyncConfig => ({ status: 'ready', provider: supabaseProvider, env: SUPA });
-const pill = () => screen.queryByRole('button', { name: /^Sync status:/ });
+const pill = () => screen.getAllByRole('button', { name: /Open account and sync/ })[0]!;      // the status row at the bottom of the sidebar
+const openPassword = async (user: ReturnType<typeof userEvent.setup>) => { await user.click(pill()); await user.click(await screen.findByRole('button', { name: 'Use email and password instead' })); };
 
 describe('Account & sync dialog', () => {
   it('not configured: no status pill, and the dialog says where to configure it', async () => {
     const { user } = await mount({ status: 'off' });
-    expect(pill()).toBeNull();
-    await user.click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
+    expect(document.querySelector('.syncrow')!.textContent).toContain('Not synced');
+    await user.click(pill());
     const d = await screen.findByRole('dialog', { name: 'Account & sync' });
     expect(within(d).getByText(/Sync is off/)).toBeTruthy();
     expect(within(d).getAllByText(/\.env/).length).toBeGreaterThan(0);
@@ -67,35 +68,23 @@ describe('Account & sync dialog', () => {
 
   it('misconfigured: shows what is wrong', async () => {
     const { user } = await mount({ status: 'invalid', problem: 'VITE_SUPABASE_URL must start with https://' });
-    await user.click(screen.getAllByRole('button', { name: /Open account and sync/ })[0]!);
+    await user.click(pill());
     expect((await screen.findByRole('alert')).textContent).toContain('must start with https://');
   });
 
-  it('signed out: the pill invites you in; you sign in with an emailed code and the pill turns to Synced', async () => {
+  it('signed out: the sidebar warns, and Google is the way in', async () => {
     const { user, auth } = await mount(ready());
-    expect(pill()!.getAttribute('aria-label')).toContain('Sign in to sync');
-    await user.click(pill()!);
-    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
-    await user.type(await screen.findByLabelText('Email'), 'me@example.com');
-    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
-    expect(await screen.findByText(/We emailed a code to/)).toBeTruthy();
-    await user.type(screen.getByLabelText('Code'), '000000');
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('wrong or has expired');
-    await user.clear(screen.getByLabelText('Code')); await user.type(screen.getByLabelText('Code'), auth.sent.at(-1)!.code);
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
+    expect(pill().getAttribute('aria-label')).toContain('Not synced');
+    await user.click(pill());
+    const d = within(await screen.findByRole('dialog', { name: 'Account & sync' }));
+    expect(d.getByRole('button', { name: /Continue with Google/ })).toBeTruthy();
+    expect(d.queryByLabelText('Email')).toBeNull();                       // no password form until you ask for it
+    expect(d.queryByText(/code/i)).toBeNull();                            // and no emailed codes offered
+    await user.click(d.getByRole('button', { name: /Continue with Google/ }));
+    expect(auth.googleCalls).toBe(1);
+    auth.set({ userId: 'u1', email: 'me@example.com' });                  // Google sends you back signed in
     expect(await screen.findByText(/Signed in as/)).toBeTruthy();
-    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
-  });
-
-  it('a bad email address is refused with the reason', async () => {
-    const { user } = await mount(ready());
-    await user.click(pill()!);
-    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
-    const input = await screen.findByLabelText('Email');
-    await user.type(input, 'nope@x');                      // passes the browser's loose check, fails the server's
-    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('valid email');
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toContain('Synced'));
   });
 
   it('first sign-in on a device with data asks, and Replace takes the cloud copy', async () => {
@@ -105,11 +94,10 @@ describe('Account & sync dialog', () => {
     other.pace.createProject({ name: 'Cloud project' }); await other.pace.flush(); await other.controller!.syncNow();
     document.body.innerHTML = '';
     const { user, pace, auth } = await mount(ready(), { remote, withData: true });
-    await user.click(pill()!);
-    await user.click(await screen.findByRole('button', { name: 'Email me a code instead' }));
+    auth.passwords.set('me@example.com', 'long-enough-1');
+    await openPassword(user);
     await user.type(await screen.findByLabelText('Email'), 'me@example.com');
-    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
-    await user.type(await screen.findByLabelText('Code'), auth.sent.at(-1)!.code);
+    await user.type(screen.getByLabelText('Password'), 'long-enough-1');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Log in' }));
     expect(await screen.findByText(/You already have projects on this device/)).toBeTruthy();
     expect(screen.getByText(/Nothing has been uploaded yet/)).toBeTruthy();
@@ -121,25 +109,25 @@ describe('Account & sync dialog', () => {
   it('signed in: shows status, Sync now works, Sign out returns to the invitation', async () => {
     const { user, auth, remote, pace } = await mount(ready());
     auth.set({ userId: 'u1', email: 'me@example.com' });
-    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toContain('Synced'));
     pace.createProject({ name: 'New one' }); await pace.flush();
-    await user.click(pill()!);
+    await user.click(pill());
     const d = await screen.findByRole('dialog', { name: 'Account & sync' });
     expect(within(d).getByText('me@example.com')).toBeTruthy();
     await user.click(within(d).getByRole('button', { name: /Sync now/ }));
     await waitFor(() => expect(remote.projects.size).toBe(1));
     await user.click(within(d).getByRole('button', { name: 'Sign out' }));
-    await waitFor(() => expect(within(screen.getByRole('dialog')).getByLabelText('Email')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Continue with Google/ })).toBeTruthy());
   });
 
   it('shows offline and waiting counts without alarming the user', async () => {
     const { auth, remote, pace } = await mount(ready());
     auth.set({ userId: 'u1', email: 'me@example.com' });
-    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toContain('Synced'));
     remote.online = false;
     pace.createProject({ name: 'While offline' }); await pace.flush();
     await act(async () => { await new Promise(r => setTimeout(r, 1000)); });
-    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toMatch(/Offline · 1 waiting/), { timeout: 3000 });
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toMatch(/Offline · 1 change waiting/), { timeout: 3000 });
   });
 
   it('every state of the dialog passes the accessibility audit', async () => {
@@ -161,19 +149,20 @@ describe('password and Google sign-in', () => {
 
   it('offers Google, a password form and the code fallback; creating an account signs you in', async () => {
     const { user } = await mount(ready());
-    await user.click(pill()!);
+    await user.click(pill());
     expect(await dialog().findByRole('button', { name: /Continue with Google/ })).toBeTruthy();
+    await user.click(dialog().getByRole('button', { name: 'Use email and password instead' }));
     await user.click(dialog().getByRole('tab', { name: 'Create account' }));
     await user.type(dialog().getByLabelText('Email'), 'new@example.com');
     await user.type(dialog().getByLabelText('Password'), 'long-enough-1');
     await user.click(dialog().getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText(/Signed in as/)).toBeTruthy();
-    await waitFor(() => expect(pill()!.getAttribute('aria-label')).toContain('Synced'));
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toContain('Synced'));
   });
 
   it('logging in with the wrong password says so and stays on the form', async () => {
     const { user, auth } = await mount(ready()); auth.passwords.set('me@example.com', 'the-right-one');
-    await user.click(pill()!);
+    await openPassword(user);
     await user.type(dialog().getByLabelText('Email'), 'me@example.com');
     await user.type(dialog().getByLabelText('Password'), 'nope');
     await user.click(dialog().getByRole('button', { name: 'Log in' }));
@@ -185,7 +174,7 @@ describe('password and Google sign-in', () => {
 
   it('a short password at sign-up is refused with the reason, and an existing account is pointed to Log in', async () => {
     const { user, auth } = await mount(ready()); auth.passwords.set('taken@example.com', 'whatever-123');
-    await user.click(pill()!); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
+    await openPassword(user); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
     await user.type(dialog().getByLabelText('Email'), 'taken@example.com');
     await user.type(dialog().getByLabelText('Password'), 'whatever-123');
     await user.click(dialog().getByRole('button', { name: 'Create account' }));
@@ -194,7 +183,7 @@ describe('password and Google sign-in', () => {
 
   it('when the project needs email confirmation it says so and returns to Log in', async () => {
     const { user, auth } = await mount(ready()); auth.confirmEmail = true;
-    await user.click(pill()!); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
+    await openPassword(user); await user.click(dialog().getByRole('tab', { name: 'Create account' }));
     await user.type(dialog().getByLabelText('Email'), 'new@example.com'); await user.type(dialog().getByLabelText('Password'), 'long-enough-1');
     await user.click(dialog().getByRole('button', { name: 'Create account' }));
     expect((await screen.findByRole('status')).textContent).toContain('confirmation link');
@@ -203,16 +192,19 @@ describe('password and Google sign-in', () => {
 
   it('the Google button hands over to the provider', async () => {
     const { user, auth } = await mount(ready());
-    await user.click(pill()!); await user.click(await dialog().findByRole('button', { name: /Continue with Google/ }));
+    await user.click(pill()); await user.click(await dialog().findByRole('button', { name: /Continue with Google/ }));
     expect(auth.googleCalls).toBe(1);
+    auth.googleAvailable = false;
+    await user.click(dialog().getByRole('button', { name: /Continue with Google/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('not enabled');
   });
 
   it('every sign-in view passes the accessibility audit', async () => {
-    const { user } = await mount(ready()); await user.click(pill()!);
+    const { user } = await mount(ready()); await user.click(pill());
     const audit = async () => (await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } })).violations.map(v => `${v.id}: ${v.nodes[0]?.target}`);
     expect(await audit()).toEqual([]);
+    await user.click(dialog().getByRole('button', { name: 'Use email and password instead' })); expect(await audit()).toEqual([]);
     await user.click(dialog().getByRole('tab', { name: 'Create account' })); expect(await audit()).toEqual([]);
-    await user.click(dialog().getByRole('button', { name: 'Email me a code instead' })); expect(await audit()).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { isNative } from '../native';
+import { googleSignInNative, isNative } from '../native';
 import { SupabaseAuth, SupabaseRemote, type SyncBackend } from '@pace/sync';
 
 export type Env = Record<string, string | undefined>;
@@ -30,12 +30,14 @@ export const supabaseProvider: ProviderDef = {
   async create(env) {
     const { createClient } = await import('@supabase/supabase-js');          // loaded only when sync is configured
     const client = createClient(env.VITE_SUPABASE_URL!, env.VITE_SUPABASE_PUBLISHABLE_KEY!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },   // detectSessionInUrl: lets the emailed link sign you in
+      // web: detectSessionInUrl lets the page pick up the session when Google sends you back to it.
+      // Mac window: PKCE with no URL detection, because the answer arrives on a one-time local server instead.
+      auth: isNative() ? { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' } : { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
     return {
       remote: new SupabaseRemote(client as never),
-      // the Mac app has no web address an emailed link could return to, so it signs in with the code only
-      auth: new SupabaseAuth(client.auth as never, typeof location === 'undefined' || isNative() ? undefined : `${location.origin}${location.pathname}`),
+      auth: new SupabaseAuth(client.auth as never, typeof location === 'undefined' || isNative() ? undefined : `${location.origin}${location.pathname}`,
+        isNative() ? { google: () => googleSignInNative(client as never) } : {}),
     };
   },
 };

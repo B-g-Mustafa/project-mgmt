@@ -38,3 +38,44 @@ export async function onNativeMenu(handler: (id: string) => void): Promise<() =>
   const { listen } = await import('@tauri-apps/api/event');
   return listen<string>('menu', e => handler(e.payload));
 }
+
+/** The few supabase-js calls the Google flow needs (described structurally, like the rest of the adapter). */
+export interface OAuthClient {
+  auth: {
+    signInWithOAuth(a: { provider: 'google'; options: { redirectTo: string; skipBrowserRedirect: boolean } }): Promise<{ data: { url: string | null }; error: { message: string } | null }>;
+    exchangeCodeForSession(code: string): Promise<{ error: { message: string } | null }>;
+  };
+}
+/** Ports tried for the one-time callback server. Add `http://localhost:*` to Supabase's Redirect URLs. */
+export const OAUTH_PORTS = [53682, 53683, 53684, 53685, 53686];
+
+/**
+ * Google sign-in for the Mac window, which has no web address for Google to send you back to:
+ *  1. start a tiny local server that lives only until Google calls back (plugin-oauth),
+ *  2. open Google's page in the system browser,
+ *  3. receive `http://localhost:<port>/?code=…` and trade the code for a session (PKCE, so the code is in the query string
+ *     the server can see, not in a #fragment it cannot).
+ * The session then arrives through the normal auth-change event, exactly as on the web.
+ */
+export async function googleSignInNative(client: OAuthClient, timeoutMs = 5 * 60_000): Promise<void> {
+  const { start, cancel, onUrl } = await import('@fabianlars/tauri-plugin-oauth');
+  const { openUrl } = await import('@tauri-apps/plugin-opener');
+  const port = await start({ ports: OAUTH_PORTS, response: 'You are signed in to Pace. You can close this tab and go back to the app.' });
+  const stops: Array<() => void> = [];
+  try {
+    const callback = new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Google sign-in timed out. Try again.')), timeoutMs);
+      void onUrl(u => { clearTimeout(timer); resolve(u); }).then(un => { stops.push(un); });
+    });
+    const { data, error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `http://localhost:${port}`, skipBrowserRedirect: true } });
+    if (error || !data.url) throw new Error(error?.message ?? 'Google sign-in is not available');
+    await openUrl(data.url);
+    const url = new URL(await callback);
+    const failure = url.searchParams.get('error_description') ?? url.searchParams.get('error');
+    if (failure) throw new Error(failure.replace(/\+/g, ' '));
+    const code = url.searchParams.get('code');
+    if (!code) throw new Error('Google did not send back a sign-in code. Try again.');
+    const done = await client.auth.exchangeCodeForSession(code);
+    if (done.error) throw new Error(done.error.message);
+  } finally { stops.forEach(f => f()); await cancel(port).catch(() => {}); }
+}

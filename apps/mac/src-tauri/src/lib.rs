@@ -125,6 +125,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())     // opens Google's sign-in page in the system browser
+        .plugin(tauri_plugin_oauth::init())      // the one-time local server that receives Google's answer
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;

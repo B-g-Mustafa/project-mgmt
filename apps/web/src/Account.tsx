@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { AuthError } from '@pace/sync';
-import { isNative } from './native';
 import { Icon } from './icons';
 import { Frame, close } from './Modals';
 import { backupNow, daysSince, readBackupState } from './backup';
@@ -55,13 +54,6 @@ export function SidebarSync() {
   );
 }
 
-export function SyncPill() {
-  const { config, state } = useSync();
-  if (config.status !== 'ready') return null;
-  const d = describe(state, true);
-  return <button className={`syncpill tone-${d.tone}`} aria-label={`Sync status: ${d.label}. Open account and sync.`} onClick={() => ui.set({ modal: { kind: 'account' } })}><Icon name="cloud" size={14} /><span className="txt">{d.label}</span></button>;
-}
-
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
 
 function YourData() {
@@ -83,8 +75,9 @@ type Mode = 'login' | 'signup' | 'code';
 
 /** Log in, create an account, or use an emailed code; plus Google when the backend offers it. Shows only what the backend supports. */
 function SignIn({ controller, pending }: { controller: SyncController; pending: number }) {
-  const m = controller.methods, google = m.google && !isNative();      // the Mac window has no way to come back from Google's page
+  const m = controller.methods, google = m.google;
   const [mode, setMode] = useState<Mode>(m.password ? 'login' : 'code');
+  const [showPassword, setShowPassword] = useState(!google);      // with Google on offer it is the main way in; a password is the alternative
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong'); } finally { setBusy(false); } };
@@ -93,11 +86,11 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
 
   const head = (
     <>
-      <p>Log in to back up your projects and keep them in step across your devices.</p>
+      <p>{google ? 'Continue with Google to back up your projects and keep them in step across your devices.' : 'Log in to back up your projects and keep them in step across your devices.'}</p>
       {pending > 0 && <p className="minfo">{pending} change{pending === 1 ? '' : 's'} made on this device will upload after you log in.</p>}
       {google && <>
         <button className="btn google" type="button" disabled={busy} onClick={() => void run(() => controller.signInWithGoogle())}><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.5l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 010-9.4l-7.9-6.1a24 24 0 000 21.6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
-        <div className="or" role="separator"><span>or</span></div>
+        {showPassword && <div className="or" role="separator"><span>or</span></div>}
       </>}
     </>
   );
@@ -109,7 +102,7 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
       <div className="field"><label htmlFor="acc-email">Email</label><input id="acc-email" className="in" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} autoFocus /></div>
       {err}
       <div className="row-actions"><button className="btn primary" type="submit" disabled={busy || !email.trim()}>{busy ? 'Sending…' : 'Email me a code'}</button>
-        {m.password && <button className="btn ghost" type="button" onClick={() => go('login')}>Use a password instead</button>}</div>
+</div>
     </form>
   ) : (
     <form onSubmit={e => { e.preventDefault(); void run(() => controller.verifyCode(sent, code)); }}>
@@ -124,6 +117,14 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
     </form>
   );
 
+  if (google && !showPassword) return (
+    <div>
+      {head}
+      {err}
+      {m.password && <p><button className="btn ghost" type="button" onClick={() => setShowPassword(true)}>Use email and password instead</button></p>}
+    </div>
+  );
+
   const signup = mode === 'signup';
   return (
     <form onSubmit={e => {
@@ -134,6 +135,7 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
       });
     }}>
       {head}
+      {google && <p><button className="btn ghost" type="button" onClick={() => setShowPassword(false)}>← Back to Google</button></p>}
       <div className="tabs" role="tablist" aria-label="Log in or create an account" style={{ marginBottom: 14 }}>
         <button type="button" role="tab" aria-selected={!signup} onClick={() => go('login')}>Log in</button>
         <button type="button" role="tab" aria-selected={signup} onClick={() => go('signup')}>Create account</button>
@@ -145,7 +147,6 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
       {err}
       <div className="row-actions">
         <button className="btn primary" type="submit" disabled={busy || !email.trim() || !password}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
-        <button className="btn ghost" type="button" onClick={() => go('code')}>Email me a code instead</button>
       </div>
     </form>
   );
