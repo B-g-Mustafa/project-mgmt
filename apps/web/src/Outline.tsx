@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Project, Task } from '@pace/core';
 import { dayDiff } from '@pace/core';
 import { canDrop, dropTask, safe, tick, type DropZone } from './actions';
+import { projectColor } from './colors';
 import { usePace } from './context';
+import { PriorityMark } from './marks';
 import { fmt, md, pct, today } from './format';
 import { Icon, PrioIcon, Ring } from './icons';
 import { filtersActive, splitMatches, visibleRows, type Row } from './rows';
@@ -53,7 +55,7 @@ function Header({ project }: { project: Project }) {
 }
 
 function Subprojects({ project }: { project: Project }) {
-  const ws = usePace().workspace;
+  const pace = usePace(), ws = pace.workspace;
   const kids = ws.subprojects(project.id);
   if (!kids.length) return null;
   return (
@@ -62,7 +64,7 @@ function Subprojects({ project }: { project: Project }) {
         <div className="subs-h">Subprojects</div>
         {kids.map(c => { const k = ws.projectCounts(c.id); return (
           <button key={c.id} className="subrow" onClick={() => openProject(c.id)}>
-            <span className="pdot" style={{ background: c.color ?? 'var(--s1)' }} /><span className="n">{c.name}</span>
+            <span className="pdot" style={{ background: projectColor(pace, c.id) }} /><span className="n">{c.name}<PriorityMark level={c.priority} /></span>
             <span className="bar" aria-hidden="true"><i style={{ width: `${pct(k.done, k.total)}%` }} /></span>
             <span className="count">{k.done}/{k.total}</span><span className="count dd">{c.dueDate ? fmt(c.dueDate) : ''}</span>
           </button>

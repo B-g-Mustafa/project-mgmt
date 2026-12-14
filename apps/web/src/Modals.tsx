@@ -50,17 +50,17 @@ export const close = () => ui.set({ modal: null });
 function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | null }) {
   const pace = usePace();
   const [name, setName] = useState(edit?.name ?? ''), [sd, setSd] = useState(edit?.shortDescription ?? ''), [ld, setLd] = useState(edit?.longDescription ?? '');
-  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState(edit?.color ?? COLORS[0]!), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? ''), [status, setStatus] = useState(edit?.status ?? 'active');
+  const [due, setDue] = useState(edit?.dueDate ?? ''), [color, setColor] = useState<string | null>(edit ? edit.color : parentId ? null : COLORS[0]!), [priority, setPriority] = useState<Project['priority']>(edit?.priority ?? 0), [parent, setParent] = useState(edit ? edit.parentId ?? '' : parentId ?? ''), [status, setStatus] = useState(edit?.status ?? 'active');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     if (edit) {
-      const ok = safe(() => { pace.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, status }); if ((parent || null) !== edit.parentId) pace.moveProject(edit.id, parent || null); return true; });
+      const ok = safe(() => { pace.updateProject(edit.id, { name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, priority, status }); if ((parent || null) !== edit.parentId) pace.moveProject(edit.id, parent || null); return true; });
       if (ok) close();
       return;
     }
-    const p = safe(() => pace.createProject({ name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, parentId: parent || null }));
+    const p = safe(() => pace.createProject({ name: name.trim(), shortDescription: sd, longDescription: ld, dueDate: due || null, color, priority, parentId: parent || null }));
     if (p) { ui.set({ modal: null, view: 'outline', projectId: p.id, selectedId: null, focusId: null, query: '', draft: { projectId: p.id, parentId: null, afterId: null }, editingId: null }); }
   };
   // a project cannot become a child of itself or of one of its own subprojects
@@ -83,9 +83,12 @@ function ProjectForm({ edit, parentId }: { edit?: Project; parentId: string | nu
         {edit && <div className="field"><label htmlFor="n-status">Status</label>
           <select id="n-status" className="in" value={status} onChange={e => setStatus(e.target.value as Project['status'])}>
             <option value="active">Active</option><option value="paused">Paused (stays visible, marked as paused)</option><option value="archived">Archived (hidden from the sidebar and Home)</option></select></div>}
+        <div className="field"><label htmlFor="n-prio">Priority <span className="hint">shown as ! marks next to the name</span></label>
+          <select id="n-prio" className="in" value={priority} onChange={e => setPriority(Number(e.target.value) as Project['priority'])}>
+            <option value={0}>None</option><option value={1}>! Low</option><option value={2}>!! Medium</option><option value={3}>!!! High</option></select></div>
         <div className="row2">
           <div className="field"><label htmlFor="n-due">Due date <span className="hint">optional</span></label><input id="n-due" className="in" type="date" value={due} onChange={e => setDue(e.target.value)} /></div>
-          <div className="field"><span className="lbl" id="cl">Colour</span><div className="sw" role="group" aria-labelledby="cl">{COLORS.map(c => <button type="button" key={c} style={{ background: c }} aria-pressed={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)}>{color === c && <Icon name="check" size={14} />}</button>)}</div></div>
+          <div className="field"><span className="lbl" id="cl">Colour</span><div className="sw" role="group" aria-labelledby="cl">{parent && <button type="button" className="auto" aria-pressed={color === null} onClick={() => setColor(null)} title="A shade of the parent project's colour">{color === null && <Icon name="check" size={12} />}Match parent</button>}{COLORS.map(c => <button type="button" key={c} style={{ background: c }} aria-pressed={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)}>{color === c && <Icon name="check" size={14} />}</button>)}</div></div>
         </div>
       </Frame>
     </form>

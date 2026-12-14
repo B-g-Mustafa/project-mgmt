@@ -1,7 +1,9 @@
 import { metrics } from '@pace/core';
 import sampleJson from '../../../schema/sample-project.json?raw';
 import { dayDiff } from '@pace/core';
+import { projectColor } from './colors';
 import { usePace } from './context';
+import { PriorityMark } from './marks';
 import { fmtY, pct, today } from './format';
 import { Icon, Ring } from './icons';
 import { backupDue, backupNow, daysSince, noteDataExists, readBackupState, snoozeBackup } from './backup';
@@ -43,7 +45,7 @@ export function Home() {
         {tops.map(p => { const c = ws.projectCounts(p.id), n = nsub(p.id); return (
           <button key={p.id} className="pcard" onClick={() => openProject(p.id)}>
             <div className="top"><div className="ringwrap"><Ring value={c.total ? c.done / c.total : 0} size={60} stroke={6} /><span className="lab">{c.total ? `${pct(c.done, c.total)}%` : '–'}</span></div>
-              <div><h2><span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} />{p.name}{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}</h2><p className="sd">{p.shortDescription || ' '}</p></div></div>
+              <div><h2><span className="pdot" style={{ background: projectColor(pace, p.id) }} />{p.name}<PriorityMark level={p.priority} />{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}</h2><p className="sd">{p.shortDescription || ' '}</p></div></div>
             <div className="strip" aria-hidden="true">{sections(ws, p.id).map(s => <i key={s.id} style={{ flex: s.total || 1 }}><b style={{ display: 'block', width: `${pct(s.done, s.total)}%` }} /></i>)}</div>
             <div className="pfoot"><span>{c.done} of {c.total} tasks{n ? ` · ${n} subproject${n === 1 ? '' : 's'}` : ''}</span><span>{p.dueDate ? `Due ${fmtY(p.dueDate)}` : 'No due date'}</span></div>
           </button>); })}

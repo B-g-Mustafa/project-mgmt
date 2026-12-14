@@ -94,7 +94,7 @@ describe('dialog focus management', () => {
 
   it('the command palette traps focus too and gives it back', async () => {
     const { user } = await app();
-    const opener = screen.getByRole('button', { name: 'Search or jump to' });
+    const opener = screen.getByRole('button', { name: /^Search/ });
     opener.focus();
     await user.keyboard('{Control>}k{/Control}');
     const input = await screen.findByLabelText('Search', { selector: 'input' });

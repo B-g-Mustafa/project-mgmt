@@ -2,8 +2,10 @@ import { usePace } from './context';
 import { exportProject } from './actions';
 import { pct } from './format';
 import { Icon } from './icons';
-import { SidebarSync, SyncPill } from './Account';
-import { goHome, openProject, setSidebar, setTheme, ui, useUI } from './ui';
+import { SidebarSync } from './Account';
+import { projectColor } from './colors';
+import { PriorityMark } from './marks';
+import { goHome, openProject, setSidebar, setTheme, toggleProjectCollapsed, ui, useUI } from './ui';
 
 export function Sidebar() {
   const pace = usePace();
@@ -12,20 +14,27 @@ export function Sidebar() {
   const showArchived = useUI(s => s.showArchived);
   const all = pace.projectList();
   const archivedCount = all.filter(({ project: p }) => p.status === 'archived').length;
-  const list = all.filter(({ project: p }) => showArchived || p.status !== 'archived' || p.id === current);
+  const collapsed = new Set(useUI(s => s.collapsedProjects));
+  const expandedForCurrent = new Set(current ? pace.projectPath(current).slice(0, -1).map(a => a.id) : []);      // the project you are in is never hidden
+  const hiddenByAncestor = (id: string) => pace.projectPath(id).slice(0, -1).some(a => collapsed.has(a.id) && !expandedForCurrent.has(a.id));
+  const list = all.filter(({ project: p }) => (showArchived || p.status !== 'archived' || p.id === current) && !hiddenByAncestor(p.id));
   return (
     <div className="sb-inner">
-      <div className="sb-top" data-tauri-drag-region><span className="brand"><img src="/favicon.svg" alt="" width={24} height={24} />Pace</span></div>
+      <div className="sb-top" data-tauri-drag-region><span className="brand"><img src="/favicon.svg" alt="" width={22} height={22} />Pace</span></div>
       <button className="nav" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" />Home</button>
       <button className="nav" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" />Search<span className="kbd">⌘K</span></button>
       <div className="sb-label">Projects<button aria-label="New project" title="New project (⌘N)" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /></button></div>
       {list.length > 0 ? <ul className="plist" aria-label="Projects">
-        {list.map(({ project: p }) => {
-          const c = ws.projectCounts(p.id);
+        {list.map(({ project: p, depth }) => {
+          const c = ws.projectCounts(p.id), hasKids = ws.subprojects(p.id).length > 0, open = !collapsed.has(p.id) || expandedForCurrent.has(p.id);
           return (
-            <li key={p.id}><button className="nav" title={pace.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
-              <span className="pdot" style={{ background: p.color ?? 'var(--s1)' }} /><span className="pname">{p.name}</span>{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}<span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
-            </button></li>
+            <li key={p.id} className="prow" style={{ paddingLeft: depth * 14 }}>
+              {hasKids
+                ? <button className="chev" aria-label={`${open ? 'Collapse' : 'Expand'} ${p.name}`} aria-expanded={open} onClick={() => toggleProjectCollapsed(p.id)}><Icon name="chevron" size={12} className={open ? 'open' : ''} /></button>
+                : <span className="chev-gap" aria-hidden="true" />}
+              <button className="nav" title={pace.projectPath(p.id).map(a => a.name).join(' › ')} aria-current={p.id === current && view !== 'home' ? 'page' : undefined} onClick={() => openProject(p.id)}>
+                <span className="pdot" style={{ background: projectColor(pace, p.id) }} /><span className="pname">{p.name}</span>{p.status !== 'active' && <span className="stat-tag">{p.status}</span>}<PriorityMark level={p.priority} /><span className="ppct">{c.total ? `${pct(c.done, c.total)}%` : ''}</span>
+              </button></li>
           );
         })}
       </ul> : <div style={{ padding: '6px 10px', color: 'var(--ink-2)', fontSize: 13 }}>No projects yet.</div>}
@@ -51,9 +60,8 @@ export function Toolbar() {
   const pace = usePace();
   const view = useUI(s => s.view), projectId = useUI(s => s.projectId), inspector = useUI(s => s.inspector);
   const project = projectId ? pace.workspace.getProject(projectId) : undefined;
-  const search = <button className="searchpill" aria-label="Search or jump to" onClick={() => ui.set({ modal: { kind: 'palette' } })}><Icon name="search" size={14} /><span className="txt">Search or jump to…</span><span className="kbd">⌘K</span></button>;
   if (view === 'home' || !project) return (
-    <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" /><SyncPill />{search}
+    <div className="toolbar" role="region" aria-label="Toolbar" data-tauri-drag-region><SidebarToggle /><div className="tb-title"><span className="t">Projects</span></div><span className="sp" />
       <button className="btn" onClick={() => ui.set({ modal: { kind: 'import', text: '' } })}><Icon name="upload" size={14} /><span className="bt">Import JSON</span></button>
       <button className="btn primary" onClick={() => ui.set({ modal: { kind: 'new', parentId: null } })}><Icon name="plus" size={14} /><span className="bt">New project</span></button></div>
   );
@@ -63,13 +71,13 @@ export function Toolbar() {
       <SidebarToggle />
       <div className="tb-title">
         {path.slice(0, -1).map(a => <span key={a.id} style={{ display: 'contents' }}><button className="tbcrumb" onClick={() => openProject(a.id, view)}>{a.name}</button><span className="sep" aria-hidden="true">›</span></span>)}
-        <span className="pdot" style={{ background: project.color ?? 'var(--s1)' }} /><span className="t">{project.name}</span>
+        <span className="pdot" style={{ background: projectColor(pace, project.id) }} /><span className="t">{project.name}</span><PriorityMark level={project.priority} />
       </div>
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={view === 'outline'} onClick={() => ui.set({ view: 'outline' })}><Icon name="outline" size={14} />Outline</button>
         <button role="tab" aria-selected={view === 'dashboard'} onClick={() => ui.set({ view: 'dashboard' })}><Icon name="chart" size={14} />Dashboard</button>
       </div>
-      <span className="sp" /><SyncPill />{search}
+      <span className="sp" />
       <button className="btn" onClick={() => exportProject(pace, project.id)}><Icon name="download" size={14} /><span className="bt">Export</span></button>
       {view === 'outline' && <button className="btn sq" aria-pressed={inspector} aria-label="Toggle inspector" title="Toggle inspector (⌘⌥I)" onClick={() => ui.set({ inspector: !inspector })}><Icon name="inspector" /></button>}
     </div>

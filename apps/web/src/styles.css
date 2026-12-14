@@ -68,7 +68,7 @@ body[data-sidebar="open"][data-frame="mac"] .sb-top { height: 36px; }
 .subrow .count { text-align: right; } .subrow .dd { color: var(--ink-2); }
 .sb-top { height: 36px; display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
-.brand img { width: 24px; height: 24px; border-radius: 7px; display: block; }
+.brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
 .nav { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; }
 .nav:hover { background: var(--hover); }
 .nav[aria-current="page"] { background: var(--selected); font-weight: 560; }
@@ -374,8 +374,21 @@ mark { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .okbox { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--hover); font-size: 13px; } .okbox svg { color: #1f9d55; flex: none; margin-top: 2px; }
 
-/* Mac window: the traffic-light buttons occupy the top-left ~72px. Put the sidebar toggle after them and give the brand its own row. */
-body[data-frame="mac"] #root { --bl: 84px; --bt: 6px; }
-body[data-sidebar="open"][data-frame="mac"] .sb-top { height: auto; padding-top: 38px; margin-bottom: 12px; }
-body[data-frame="mac"] .brand { font-size: 18px; letter-spacing: -.02em; padding-left: 4px; }
-body[data-frame="mac"] .brand img { width: 30px; height: 30px; border-radius: 8px; }
+/* Mac window (as in design/prototype): the traffic lights sit at the top-left, the sidebar toggle just right of them, and the
+   sidebar header is only that title-bar strip. The window already says "Pace", so the brand is not repeated. */
+body[data-frame="mac"] #root { --bt: 12px; --bl: 84px; }
+body[data-frame="mac"] .brand { display: none; }
+body[data-sidebar="open"][data-frame="mac"] .sb-top { height: 36px; }
+
+/* nested projects in the sidebar */
+.plist .prow { display: flex; align-items: center; gap: 0; list-style: none; }
+.prow .nav { flex: 1; min-width: 0; }
+.chev, .chev-gap { flex: none; width: 18px; height: 28px; display: grid; place-items: center; color: var(--ink-2); }
+.chev:hover { color: var(--ink); }
+.chev .ic { transition: transform .15s ease; } .chev .ic.open { transform: rotate(90deg); }
+/* priority marks: ! low, !! medium, !!! high */
+.pmark { font-weight: 800; letter-spacing: -.04em; margin-left: 6px; font-size: 13px; line-height: 1; }
+.pmark.p1 { color: var(--ink-2); } .pmark.p2 { color: #d9890b; } .pmark.p3 { color: #d93a3a; }
+.nav .pmark { margin-left: auto; margin-right: 4px; }
+.sw .auto { width: auto; padding: 0 10px; border-radius: 99px; border: 1px dashed var(--line-strong); background: transparent; color: var(--ink-2); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.sw .auto[aria-pressed="true"] { border-style: solid; color: var(--ink); background: var(--hover); }
