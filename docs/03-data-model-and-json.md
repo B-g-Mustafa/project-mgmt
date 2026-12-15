@@ -25,7 +25,8 @@ CREATE TABLE project (
   short_description  TEXT NOT NULL DEFAULT '' CHECK (length(short_description) <= 200),
   long_description   TEXT NOT NULL DEFAULT '' CHECK (length(long_description) <= 20000),  -- Markdown
   status             TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','archived')),
-  color              TEXT,                              -- '#RRGGBB'
+  color              TEXT,                              -- '#RRGGBB'; NULL on a subproject = a shade of its parent's colour
+  priority           INTEGER NOT NULL DEFAULT 0,        -- 0 none, 1 low (!), 2 medium (!!), 3 high (!!!)
   due_date           TEXT,                              -- 'YYYY-MM-DD'
   position           TEXT NOT NULL,                     -- fractional index among sibling projects
   created_at         TEXT NOT NULL,                     -- ISO 8601 UTC
@@ -161,6 +162,7 @@ Schema: [`schema/project.schema.json`](../schema/project.schema.json) (JSON Sche
     "longDescription": "Markdown…",        // ≤20,000
     "status": "active",                    // active | paused | archived
     "color": "#2F5BEA",
+    "priority": "high",
     "dueDate": "2027-03-31",               // YYYY-MM-DD
     "createdAt": "2026-11-02T09:00:00Z",
     "subprojects": [ /* same shape as a project, any depth; progress rolls up into this project */ ],

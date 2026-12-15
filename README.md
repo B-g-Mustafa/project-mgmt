@@ -62,17 +62,17 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<your publishable key>
 
 The publishable key is safe to ship in an app. Never put the `service_role` key anywhere in this project.
 
-**2. Create the tables** (the *migration*, `supabase/migrations/0001_init.sql`: it creates the `projects` and `tasks` tables, the "newest edit wins" rule and per-user security). Use either:
+**2. Create the tables** (the *migrations* in `supabase/migrations/`: they create the `projects` and `tasks` tables, the "newest edit wins" rule, per-user security and project priority). Apply **all** of them. Use either:
 
-- **SQL Editor:** paste the file into the Supabase dashboard's SQL Editor and click Run; or
+- **SQL Editor:** paste each file from `supabase/migrations/` into the Supabase dashboard's SQL Editor, in order (`0001_init.sql`, then `0002_project_priority.sql`), and click Run; or
 - **Command line:** set `SUPABASE_DB_PASSWORD=` in `.env` (Project Settings → Database) and run `npm run db:migrate`.
 
 **3. Set up sign-in** (Supabase dashboard → Authentication):
 
-- **Email** provider: **on**. This gives you email + password accounts and emailed one-time codes.
+- **Google** is the main way to log in (setup below). **Email** provider: leave it **on** so people can also create an email + password account; no email is sent for that unless you keep *Confirm email* on.
 - **URL Configuration**: Site URL `http://localhost:5173` (or wherever you host the web app), and add it to Redirect URLs.
 - **Email Templates**: add `{{ .Token }}` to the *Magic Link* template so emails contain the 6-digit code.
-- **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled.
+- **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled. For the **Mac app** also add `http://localhost:*` to Redirect URLs: the app opens Google in your browser and receives the answer on a one-time local address.
 
 **Accounts and privacy.** Each person signs up (Google, email + password, or emailed code) and gets their own private data. It is one shared Postgres database, not one database per user: every row carries its owner, and database rules (row-level security) make it impossible to read or change anyone else's rows. Details and the checks that prove it: [`docs/06-sync-and-ios.md`](docs/06-sync-and-ios.md).
 
@@ -84,13 +84,13 @@ npm run sync:doctor
 
 It confirms the project is reachable, email sign-in is on, both tables exist and are closed to signed-out visitors, and tells you what to fix if not.
 
-**5. Log in.** Restart the web app. The bottom of the sidebar shows an amber **Not synced** warning with a **Log in** button until you are signed in; click it to continue with Google, log in or create an account with email + password, or get an emailed code. When everything is uploaded it turns into a green tick (**Synced**). If you are offline, or changes are waiting, it warns again and says how many.
+**5. Log in.** Restart the web app. The bottom of the sidebar shows an amber **Not synced** warning with a **Log in** button until you are signed in; click it to **continue with Google**, or choose *Use email and password instead*. When everything is uploaded it turns into a green tick (**Synced**). If you are offline, or changes are waiting, it warns again and says how many.
 
 | Sign-in method | Web | Mac | iPhone |
 |---|---|---|---|
+| Continue with Google | yes | yes, **written but untested** (opens your browser) | not yet |
 | Email + password (create account, log in) | yes | yes | not yet |
-| Continue with Google | yes | not yet (needs a redirect back into the app) | not yet |
-| Emailed one-time code | yes | yes | yes |
+| Emailed one-time code | not offered in the app | not offered | yes (the only method) |
 
 Notes: Supabase's built-in email sender allows only a few emails per hour, so use your own SMTP for real use. Free projects pause after about a week of inactivity; restore them from the dashboard.
 
@@ -165,6 +165,7 @@ FORMAT
     "shortDescription": "one line, max 200 characters",
     "longDescription": "optional: a few short paragraphs, max 20000 characters",
     "status": "active",
+    "priority": "none" | "low" | "medium" | "high",
     "dueDate": "YYYY-MM-DD (optional)",
     "tasks": [ TASK, ... ],
     "subprojects": [ PROJECT, ... ]
@@ -192,7 +193,11 @@ RULES
 - Never put "done" on a task that has subtasks. Set "done": true only for work I
   tell you is already finished; leave it out otherwise.
 - Use "subprojects" for separate workstreams (for example Engineering and
-  Marketing) that deserve their own progress.
+  Marketing) that deserve their own progress. Tasks directly under "project" are
+  the shared work that belongs to no single workstream (setup, decisions, final
+  checks): keep them few.
+- Give the project and each subproject a "priority" only when some matter more
+  than others (it shows as ! low, !! medium, !!! high).
 - Include a dueDate only when I give a deadline or one clearly follows from it.
   Dates must be real and in order.
 - Aim for 3 to 7 top-level tasks per project and 20 to 60 small tasks in total,

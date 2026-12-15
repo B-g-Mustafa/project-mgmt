@@ -39,9 +39,13 @@ If nothing is set, the web app is simply local-only. If something is half set, t
 |---|---|---|
 | Email + password | Authentication → Sign In / Providers → Email (on). Keep **Confirm email** on | With confirmation on, "Create account" says to open the link we emailed, then log in. Supabase enforces its own password rules (Authentication → Password security); the app also asks for 8+ characters |
 | Emailed code | Same provider; add `{{ .Token }}` to the *Magic Link* template | |
-| Google | Authentication → Sign In / Providers → Google: enable, paste the client ID and secret from a Google Cloud OAuth client of type *Web application* | In Google Cloud add `https://<ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. In Supabase add your app's address (for example `http://localhost:5173`) under URL Configuration → Redirect URLs. If the provider is not enabled the app shows "Google sign-in is not enabled for this project" |
+| Google (the main method) | Authentication → Sign In / Providers → Google: enable, paste the client ID and secret from a Google Cloud OAuth client of type *Web application* | In Google Cloud add `https://<ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. In Supabase add your app's address (for example `http://localhost:5173`) under URL Configuration → Redirect URLs. If the provider is not enabled the app shows "Google sign-in is not enabled for this project" |
 
-Not yet: Google in the Mac app (it needs the browser to hand the result back to the app, via a custom URL scheme or a local callback), and password or Google sign-in in the iPhone app. Both can sign in with an emailed code, or you can create the account on the web first.
+**Mac app and Google.** The Mac window has no web address for Google to return to, so the app starts a one-time server on `http://localhost:53682` to `53686` (the plugin picks the first free port), opens Google's page in your normal browser, and receives the answer there. Add `http://localhost:*` to Supabase's Redirect URLs. This part is written but has not been run; the first time you use it, check that your browser reaches "You are signed in to Pace" and that the app then shows Synced.
+
+Not yet: password or Google sign-in in the iPhone app. It still signs in with an emailed code; or create the account on the web first and use the same email.
+
+The emailed one-time code still exists in the code but the web and Mac apps no longer offer it.
 
 ## 3. Using a different Supabase project
 
