@@ -55,8 +55,7 @@ body[data-sidebar="closed"] .sidebar { visibility: hidden; border-right-width: 0
 .toolbar { transition: padding-left .22s ease; }
 body[data-sidebar="closed"][data-frame="web"] .toolbar { padding-left: 52px; }
 body[data-sidebar="closed"][data-frame="mac"] .toolbar { padding-left: 124px; }
-body[data-sidebar="open"][data-frame="web"] .sb-top { padding-left: 38px; }
-body[data-sidebar="open"][data-frame="mac"] .sb-top { height: 36px; }
+.sb-top { padding-left: calc(var(--bl) + 26px); }          /* the logo starts just after the toggle, wherever the toggle is */
 .tbcrumb { color: var(--ink-2); font-weight: 500; padding: 2px 4px; border-radius: 6px; white-space: nowrap; } .tbcrumb:hover { background: var(--hover); color: var(--ink); }
 .tb-title .sep { color: var(--ink-2); }
 .subs { max-width: 900px; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -374,21 +373,8 @@ mark { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .okbox { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--hover); font-size: 13px; } .okbox svg { color: #1f9d55; flex: none; margin-top: 2px; }
 
-/* Mac window (as in design/prototype): the traffic lights sit at the top-left, the sidebar toggle just right of them, and the
-   sidebar header is only that title-bar strip. The window already says "Pace", so the brand is not repeated. */
+/* Header row of the sidebar: [sidebar toggle] [logo + name]. Closing the sidebar removes the logo and name and leaves only the toggle.
+   In a Mac window the toggle moves right to clear the traffic-light buttons; in full screen those are gone, so it goes back to the edge. */
 body[data-frame="mac"] #root { --bt: 12px; --bl: 84px; }
-body[data-frame="mac"] .brand { display: none; }
-body[data-sidebar="open"][data-frame="mac"] .sb-top { height: 36px; }
-
-/* nested projects in the sidebar */
-.plist .prow { display: flex; align-items: center; gap: 0; list-style: none; }
-.prow .nav { flex: 1; min-width: 0; }
-.chev, .chev-gap { flex: none; width: 18px; height: 28px; display: grid; place-items: center; color: var(--ink-2); }
-.chev:hover { color: var(--ink); }
-.chev .ic { transition: transform .15s ease; } .chev .ic.open { transform: rotate(90deg); }
-/* priority marks: ! low, !! medium, !!! high */
-.pmark { font-weight: 800; letter-spacing: -.04em; margin-left: 6px; font-size: 13px; line-height: 1; }
-.pmark.p1 { color: var(--ink-2); } .pmark.p2 { color: #d9890b; } .pmark.p3 { color: #d93a3a; }
-.nav .pmark { margin-left: auto; margin-right: 4px; }
-.sw .auto { width: auto; padding: 0 10px; border-radius: 99px; border: 1px dashed var(--line-strong); background: transparent; color: var(--ink-2); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
-.sw .auto[aria-pressed="true"] { border-style: solid; color: var(--ink); background: var(--hover); }
+body[data-frame="mac"][data-fullscreen="true"] #root { --bl: 14px; }
+body[data-sidebar="closed"][data-frame="mac"][data-fullscreen="true"] .toolbar { padding-left: 56px; }

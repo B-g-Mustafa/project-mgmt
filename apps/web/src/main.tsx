@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { IndexedDbStore, SyncController, Pace } from '@pace/store';
 import { App } from './App';
 import { runMenuCommand } from './actions';
-import { isNative, onNativeMenu, openNativeStore } from './native';
+import { isNative, onNativeMenu, openNativeStore, watchFullscreen } from './native';
 import { PaceProvider } from './context';
 import './styles.css';
 import { registerServiceWorker } from './pwa';
@@ -14,7 +14,7 @@ async function boot() {
   const root = document.getElementById('root')!;
   try {
     const native = isNative();                                   // true only inside the Mac app (a Tauri window)
-    if (native) document.body.dataset.frame = 'mac';              // room for the traffic-light buttons (styles.css)
+    if (native) { document.body.dataset.frame = 'mac'; void watchFullscreen(full => { document.body.dataset.fullscreen = String(full); }).catch(() => {}); }              // room for the traffic-light buttons (styles.css)
     const store = native ? await openNativeStore() : await IndexedDbStore.open();
     let controller: SyncController | null = null;
     const pace = await Pace.open({ store, onPersistError: e => toast(`Could not save your last change: ${(e as Error).message}`), onSaved: () => controller?.noteLocalChange() });

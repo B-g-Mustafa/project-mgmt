@@ -79,3 +79,11 @@ export async function googleSignInNative(client: OAuthClient, timeoutMs = 5 * 60
     if (done.error) throw new Error(done.error.message);
   } finally { stops.forEach(f => f()); await cancel(port).catch(() => {}); }
 }
+
+/** Tells the page when the Mac window enters or leaves full screen (the traffic-light buttons are hidden in full screen). */
+export async function watchFullscreen(on: (full: boolean) => void): Promise<() => void> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  const w = getCurrentWindow(), check = async () => on(await w.isFullscreen());
+  await check();
+  return w.onResized(() => { void check(); });
+}
