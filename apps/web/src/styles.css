@@ -378,3 +378,15 @@ mark { background: var(--warn-t); color: inherit; border-radius: 3px; padding: 0
 body[data-frame="mac"] #root { --bt: 12px; --bl: 84px; }
 body[data-frame="mac"][data-fullscreen="true"] #root { --bl: 14px; }
 body[data-sidebar="closed"][data-frame="mac"][data-fullscreen="true"] .toolbar { padding-left: 56px; }
+
+/* nested projects in the sidebar: the chevron sits in the row, to the left of the project */
+.plist .prow { display: flex; align-items: center; gap: 0; list-style: none; }
+.prow .nav { flex: 1; min-width: 0; }
+.prow .chev, .prow .chev-gap { flex: none; width: 18px; height: 28px; display: grid; place-items: center; color: var(--ink-2); }
+.prow .chev:hover { color: var(--ink); background: transparent; }
+/* priority marks: ! low, !! medium, !!! high */
+.pmark { font-weight: 800; letter-spacing: -.04em; margin-left: 6px; font-size: 13px; line-height: 1; }
+.pmark.p1 { color: var(--ink-2); } .pmark.p2 { color: #d9890b; } .pmark.p3 { color: #d93a3a; }
+.nav .pmark { margin-left: auto; margin-right: 4px; }
+.sw .auto { width: auto; padding: 0 10px; border-radius: 99px; border: 1px dashed var(--line-strong); background: transparent; color: var(--ink-2); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.sw .auto[aria-pressed="true"] { border-style: solid; color: var(--ink); background: var(--hover); }
