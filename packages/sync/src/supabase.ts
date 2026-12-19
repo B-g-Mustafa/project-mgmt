@@ -20,6 +20,11 @@ export function toSyncError(error: unknown, status?: number): SyncError {
   const code = e.code ?? '';
   if (error instanceof TypeError || /failed to fetch|networkerror|network request failed|load failed|fetch failed|internet connection appears to be offline/i.test(msg)) return new SyncError('offline', msg);
   if (status === 401 || status === 403 || code === '42501' || code === 'PGRST301' || /jwt|not authenticated|row-level security/i.test(msg)) return new SyncError('auth', msg);
+  // The server does not have a column or table the app expects: the migrations have not been applied (or not all of them).
+  // That is NOT bad data, so nothing may be set aside: the rows stay queued and upload as soon as the database is updated.
+  if (code === 'PGRST204' || code === 'PGRST205' || code === '42703' || code === '42P01' || /could not find the .* (column|table)|schema cache|does not exist/i.test(msg)) {
+    return new SyncError('unavailable', `The database is out of date: ${msg}. Apply every file in supabase/migrations (npm run db:migrate, or paste them into the SQL editor), then press Sync now.`);
+  }
   if ((status !== undefined && status >= 500) || code.startsWith('08') || code === '57P03') return new SyncError('unavailable', msg);
   // constraint violations (23xxx), bad data (22xxx), malformed request: retrying the same data cannot help
   if (code.startsWith('23') || code.startsWith('22') || status === 400 || status === 413 || status === 422) return new SyncError('rejected', msg);

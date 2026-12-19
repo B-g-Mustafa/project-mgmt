@@ -235,3 +235,23 @@ describe('sidebar sync status', () => {
     expect(row().textContent).toContain('Synced');
   });
 });
+
+describe('items the server refused', () => {
+  it('are listed in the account dialog and can be sent again once the cause is fixed', async () => {
+    const remote = new FakeRemote(); let broken = true;
+    remote.validate = (t) => (t === 'projects' && broken ? 'check constraint "projects_name_check"' : null);
+    const { user, auth, pace } = await mount(ready(), { remote });
+    auth.set({ userId: 'u1', email: 'me@example.com' });
+    await waitFor(() => expect(pill().getAttribute('aria-label')).toContain('Synced'));
+    pace.createProject({ name: 'Refused at first' }); await pace.flush();
+    await user.click(pill());
+    const d = within(await screen.findByRole('dialog', { name: 'Account & sync' }));
+    await user.click(d.getByRole('button', { name: /Sync now/ }));
+    const retry = await d.findByRole('button', { name: /Retry the 1 refused/ });
+    expect(remote.projects.size).toBe(0);
+    broken = false;
+    await user.click(retry);
+    await waitFor(() => expect(remote.projects.size).toBe(1));
+    await waitFor(() => expect(d.queryByRole('button', { name: /Retry the/ })).toBeNull());
+  });
+});

@@ -44,6 +44,8 @@ export interface LocalStore {
   /** Move a row the server refuses out of the queue so it cannot block everything behind it. */
   rejectOutbox(table: Table, id: string, reason: string): Promise<void>;
   rejected(): Promise<Array<{ table: Table; id: string; reason: string }>>;
+  /** Put every set-aside row back in the upload queue and forget the refusals (for when the cause, such as a missing migration, is fixed). */
+  retryRejected(): Promise<void>;
   /** Queue every local row for upload (first sign-in, "merge"). */
   enqueueAll(): Promise<void>;
   clearAll(): Promise<void>;

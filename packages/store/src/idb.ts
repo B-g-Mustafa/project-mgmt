@@ -127,6 +127,15 @@ export class IndexedDbStore implements LocalStore {
   }
   rejected() { return this.run(['rejected'], 'readonly', t => req<Array<{ table: Table; id: string; reason: string }>>(t.objectStore('rejected').getAll())); }
 
+  async retryRejected() {
+    await this.run(['projects', 'tasks', 'outbox_projects', 'outbox_tasks', 'rejected'], 'readwrite', async t => {
+      for (const d of await req<Array<{ table: Table; id: string }>>(t.objectStore('rejected').getAll())) {
+        if (d.table === 'projects') { const p = await req<Project | undefined>(t.objectStore('projects').get(d.id)); if (p) t.objectStore('outbox_projects').put({ id: p.id, seq: ++this.seq, row: toProjectRow(p) }); }
+        else { const k = await req<Task | undefined>(t.objectStore('tasks').get(d.id)); if (k) t.objectStore('outbox_tasks').put({ id: k.id, seq: ++this.seq, row: toTaskRow(k) }); }
+      }
+      t.objectStore('rejected').clear();
+    });
+  }
   async enqueueAll() {
     await this.run(['projects', 'tasks', 'outbox_projects', 'outbox_tasks'], 'readwrite', async t => {
       for (const p of await req<Project[]>(t.objectStore('projects').getAll())) t.objectStore('outbox_projects').put({ id: p.id, seq: ++this.seq, row: toProjectRow(p) });

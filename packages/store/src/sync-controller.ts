@@ -93,6 +93,9 @@ export class SyncController {
       this.engine.start();
     });
   }
+  /** Send the items the server refused once more. Use after fixing the cause (for example applying a missing migration). */
+  async retryRejected(): Promise<void> { await this.pace.flush(); await this.engine?.retryRejected(); }
+
   /** Sync right now (also the way back after a "signed out" or "unavailable" state). */
   async syncNow(): Promise<void> { await this.pace.flush(); await this.engine?.resume(); }
 

@@ -71,6 +71,27 @@ describe.each(impls)('LocalStore contract: %s', (_name, make) => {
     expect((await s.getTasks(['t1']))).toHaveLength(1);       // the local copy stays
   });
 
+  it('retryRejected puts refused rows back in the queue (as they are now) and forgets the refusals', async () => {
+    const s = await make();
+    await s.commit([proj('p1')], [task('t1', { title: 'v1' })]);
+    await s.rejectOutbox('projects', 'p1', 'no such column'); await s.rejectOutbox('tasks', 't1', 'bad');
+    expect(await s.outboxSize()).toBe(0); expect(await s.rejected()).toHaveLength(2);
+    await s.commit([], [task('t1', { title: 'v2', updatedAt: '2026-12-05T00:00:00.000Z' })]);          // edited since: the retry must send the current copy
+    await s.retryRejected();
+    expect(await s.rejected()).toEqual([]);
+    const box = await s.peekOutbox(10);
+    expect(box.projects.map(r => r.id)).toEqual(['p1']); expect(box.tasks.map(r => [r.id, r.title])).toEqual([['t1', 'v2']]);
+    await s.retryRejected();                                                                           // nothing set aside: harmless
+    expect(await s.outboxSize()).toBe(2);
+  });
+
+  it('retryRejected ignores a refused row that no longer exists locally', async () => {
+    const s = await make();
+    await s.rejectOutbox('tasks', 'ghost', 'x');
+    await s.retryRejected();
+    expect(await s.outboxSize()).toBe(0); expect(await s.rejected()).toEqual([]);
+  });
+
   it('enqueueAll queues everything; clearAll empties it all', async () => {
     const s = await make();
     await s.applyRemote([proj('p1')], [task('t1'), task('t2')]);

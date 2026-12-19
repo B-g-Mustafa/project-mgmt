@@ -1,6 +1,6 @@
 import { toTaskRow, type TaskRow } from '@pace/core';
 import { describe, expect, it } from 'vitest';
-import { FULL_RESYNC_AFTER_MS, PULL_OVERLAP_MS, SyncError, type SyncRemote } from '../src';
+import { FULL_RESYNC_AFTER_MS, PULL_OVERLAP_MS, SyncError, toSyncError, type SyncRemote } from '../src';
 import { FakeRemote } from '../src/testing';
 import { at, device, flush, mkProject, mkTask, seedMutations } from './helpers';
 
@@ -222,6 +222,42 @@ describe('failures and recovery', () => {
     expect(remote.tasks.get('t3')!.title).toBe('good edit');
     expect(a.engine.getStatus()).toMatchObject({ state: 'idle', pending: 0, rejected: 1 });
     expect((await a.store.rejected())[0]).toMatchObject({ table: 'tasks', id: 't1' });
+  });
+});
+
+describe('a database that is missing a migration', () => {
+  it('keeps every row queued, says what to do, and uploads everything once the database is fixed', async () => {
+    const remote = new FakeRemote(); const a = device(remote);
+    // the server has no "priority" column yet: this is what PostgREST answers, and how toSyncError classifies it
+    let migrated = false;
+    const real = remote.validate;
+    remote.validate = (t, r) => { if (t === 'projects' && !migrated) throw toSyncError({ code: 'PGRST204', message: "Could not find the 'priority' column of 'projects' in the schema cache" }, 400); return real(t, r); };
+    for (const m of seedMutations().mutations) await a.engine.record(m);
+    await a.engine.sync();
+    const st = a.engine.getStatus();
+    expect(st.state).toBe('unavailable'); expect(st.rejected).toBe(0);                               // nothing was set aside
+    expect(st.error).toMatch(/database is out of date.*supabase\/migrations/);
+    expect(st.pending).toBeGreaterThan(0); expect(remote.projects.size).toBe(0);
+    migrated = true;
+    await a.engine.resume();
+    expect(remote.projects.size).toBe(1); expect(remote.tasks.size).toBe(3);
+    expect(a.engine.getStatus()).toMatchObject({ state: 'idle', pending: 0, rejected: 0 });
+  });
+
+  it('rows refused for real can be sent again after the cause is fixed', async () => {
+    const remote = new FakeRemote(); const a = device(remote);
+    let broken = true;
+    remote.validate = (t, r) => (t === 'projects' && broken ? 'check constraint "projects_name_check"' : null) ?? (t === 'tasks' && !(r as TaskRow).title ? 'bad' : null);
+    for (const m of seedMutations().mutations) await a.engine.record(m);
+    await a.engine.sync();
+    expect(a.engine.getStatus()).toMatchObject({ rejected: 1, pending: 0 }); expect(remote.projects.size).toBe(0); expect(remote.tasks.size).toBe(3);
+    broken = false;
+    await a.engine.sync();                                                                          // a plain sync does not retry set-aside rows
+    expect(remote.projects.size).toBe(0);
+    await a.engine.retryRejected();
+    expect(remote.projects.size).toBe(1);
+    expect(a.engine.getStatus()).toMatchObject({ rejected: 0, pending: 0, state: 'idle' });
+    expect(await a.store.rejected()).toEqual([]);
   });
 });
 

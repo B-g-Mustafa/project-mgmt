@@ -87,6 +87,7 @@ For the **Mac** app also add the new backend's origin to `connect-src` in `apps/
 | Symptom | Likely cause |
 |---|---|
 | Doctor: "table projects does not exist yet" | The migration has not been applied |
+| Tasks reach Supabase but projects do not (the `projects` table stays empty), or the phone shows no projects | The database is missing a migration, usually `0002_project_priority.sql`: check that the `projects` table has **15** columns, not 14. Apply every file in `supabase/migrations` (SQL editor, or `npm run db:migrate`), then in the app open **Account & sync** and press **Retry the N refused** (older versions of the app set those rows aside instead of waiting). Current versions keep the rows queued and say "The database is out of date" |
 | "Too many sign-in emails were requested" | Supabase's built-in email limit; wait, or set up your own SMTP |
 | The email has a link but no code | Add `{{ .Token }}` to the email template |
 | The link in the email opens the wrong page | Site URL / Redirect URLs not set to your app's address |

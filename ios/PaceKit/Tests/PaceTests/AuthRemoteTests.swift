@@ -167,6 +167,7 @@ private func signedIn(_ expiresAt: Double = 1_800_003_600) -> MemorySessionStore
         }
         #expect(await kind(403, ["code": "42501", "message": "new row violates row-level security policy"]) == .auth)
         #expect(await kind(503, ["message": "Service Unavailable"]) == .unavailable)
+        #expect(await kind(400, ["code": "PGRST204", "message": "Could not find the 'priority' column of 'projects' in the schema cache"]) == .unavailable)     // missing migration: never set aside
         #expect(await kind(400, ["code": "23514", "message": "violates check constraint"]) == .rejected)
         #expect(await kind(409, ["code": "23505", "message": "duplicate key"]) == .rejected)
         #expect(await kind(422, ["message": "bad"]) == .rejected)

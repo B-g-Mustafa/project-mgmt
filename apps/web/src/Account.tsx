@@ -194,6 +194,7 @@ export function AccountDialog() {
         {error && <p className="errtxt" role="alert"><Icon name="alert" size={14} />{error}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn" disabled={busy || st.state === 'syncing'} onClick={() => void run(() => controller.syncNow())}><Icon name="refresh" size={14} />Sync now</button>
+          {st.rejected > 0 && <button className="btn" disabled={busy || st.state === 'syncing'} onClick={() => void run(() => controller.retryRejected())}>Retry the {st.rejected} refused</button>}
           <button className="btn" disabled={busy} onClick={() => void run(() => controller.signOut())}>Sign out</button>
         </div>
       </>);

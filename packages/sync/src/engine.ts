@@ -74,6 +74,9 @@ export class SyncEngine {
   /** Call after the user signs in again following a 'signed-out' state. */
   async resume(): Promise<void> { this.failures = 0; return this.sync(); }
 
+  /** Try the rows the server refused once more (after fixing whatever it objected to), then sync. */
+  async retryRejected(): Promise<void> { await this.store.retryRejected(); this.failures = 0; return this.sync(); }
+
   /**
    * First sign-in on a device that already has data.
    *  merge:   upload everything this device has; newest-wins resolves overlaps with the cloud copy.

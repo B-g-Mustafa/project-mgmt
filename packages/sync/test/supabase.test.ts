@@ -71,6 +71,16 @@ describe('SupabaseRemote', () => {
   });
 });
 
+describe('toSyncError: a database that is missing a migration', () => {
+  it('is "unavailable" with instructions, never "rejected" (which would set the rows aside for good)', () => {
+    for (const [e, status] of [[{ code: 'PGRST204', message: "Could not find the 'priority' column of 'projects' in the schema cache" }, 400], [{ code: '42703', message: 'column "priority" of relation "projects" does not exist' }, 400], [{ code: 'PGRST205', message: "Could not find the table 'public.projects' in the schema cache" }, 404], [{ code: '42P01', message: 'relation "public.projects" does not exist' }, 404]] as const) {
+      const r = toSyncError(e, status);
+      expect(r.kind).toBe('unavailable'); expect(r.message).toMatch(/Apply every file in supabase\/migrations/); expect(r.message).toContain(e.message);
+    }
+    expect(toSyncError({ code: '23514', message: 'violates check constraint' }, 400).kind).toBe('rejected');          // real bad data is still refused
+  });
+});
+
 describe('toSyncError', () => {
   const kind = (e: unknown, status?: number) => toSyncError(e, status).kind;
   it('classifies', () => {

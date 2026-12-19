@@ -35,6 +35,13 @@ export class MemoryStore implements LocalStore {
     this.dead.push({ table, id, reason });
   }
   async rejected() { return [...this.dead]; }
+  async retryRejected() {
+    for (const d of this.dead) {
+      if (d.table === 'projects') { const p = this.projects.get(d.id); if (p) this.outP.set(d.id, toProjectRow(p)); }
+      else { const t = this.tasks.get(d.id); if (t) this.outT.set(d.id, toTaskRow(t)); }
+    }
+    this.dead = [];
+  }
   async enqueueAll() {
     for (const p of this.projects.values()) this.outP.set(p.id, toProjectRow(p));
     for (const t of this.tasks.values()) this.outT.set(t.id, toTaskRow(t));

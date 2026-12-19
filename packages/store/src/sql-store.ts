@@ -109,6 +109,13 @@ export class SqlLocalStore implements LocalStore {
   }
   async rejected() { return (await this.db.select('SELECT tbl, id, reason FROM rejected ORDER BY n')).map(r => ({ table: s(r.tbl!) as Table, id: s(r.id!), reason: s(r.reason!) })); }
 
+  async retryRejected() {
+    await this.db.batch([
+      { sql: "INSERT OR REPLACE INTO outbox_projects (id, updated_at) SELECT id, updated_at FROM projects WHERE id IN (SELECT id FROM rejected WHERE tbl = 'projects')" },
+      { sql: "INSERT OR REPLACE INTO outbox_tasks (id, updated_at) SELECT id, updated_at FROM tasks WHERE id IN (SELECT id FROM rejected WHERE tbl = 'tasks')" },
+      { sql: 'DELETE FROM rejected' },
+    ]);
+  }
   async enqueueAll() {
     await this.db.batch([
       { sql: 'INSERT OR REPLACE INTO outbox_projects (id, updated_at) SELECT id, updated_at FROM projects ORDER BY id' },

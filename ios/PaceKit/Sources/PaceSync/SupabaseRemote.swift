@@ -53,6 +53,10 @@ public struct SupabaseRemote: SyncRemote {
     static func syncError(status: Int, body: ServerError) -> SyncError {
         let msg = body.message.isEmpty ? "HTTP \(status)" : body.message, code = body.code
         if status == 401 || status == 403 || code == "42501" || code == "PGRST301" || msg.range(of: "jwt|not authenticated|row-level security", options: [.regularExpression, .caseInsensitive]) != nil { return SyncError(.auth, msg) }
+        // The server lacks a column or table the app expects: migrations not applied. Not bad data, so nothing may be set aside.
+        if ["PGRST204", "PGRST205", "42703", "42P01"].contains(code) || msg.range(of: "could not find the .* (column|table)|schema cache|does not exist", options: [.regularExpression, .caseInsensitive]) != nil {
+            return SyncError(.unavailable, "The database is out of date: \(msg). Apply every file in supabase/migrations, then pull to refresh.")
+        }
         if status >= 500 || code.hasPrefix("08") || code == "57P03" { return SyncError(.unavailable, msg) }
         // constraint violations (23xxx), bad data (22xxx), malformed request: retrying the same data cannot help
         if code.hasPrefix("23") || code.hasPrefix("22") || [400, 413, 422].contains(status) { return SyncError(.rejected, msg) }
