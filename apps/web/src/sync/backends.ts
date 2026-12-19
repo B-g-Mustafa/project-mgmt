@@ -1,4 +1,5 @@
-import { googleSignInNative, isNative } from '../native';
+import { AUTH_LINK, googleSignInNative, isNative, watchAuthLinks } from '../native';
+import { toast } from '../ui';
 import { SupabaseAuth, SupabaseRemote, type SyncBackend } from '@pace/sync';
 
 export type Env = Record<string, string | undefined>;
@@ -34,9 +35,11 @@ export const supabaseProvider: ProviderDef = {
       // Mac window: PKCE with no URL detection, because the answer arrives on a one-time local server instead.
       auth: isNative() ? { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' } : { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
+    // Mac window: emailed links return through the pace:// scheme, which the system hands to this app (see native.ts).
+    if (isNative()) void watchAuthLinks(client as never, r => { toast(r.kind === 'signed-in' ? 'Email confirmed. You are signed in.' : r.kind === 'error' ? r.message : ''); }).catch(() => { /* not a bundled app: no links to receive */ });
     return {
       remote: new SupabaseRemote(client as never),
-      auth: new SupabaseAuth(client.auth as never, typeof location === 'undefined' || isNative() ? undefined : `${location.origin}${location.pathname}`,
+      auth: new SupabaseAuth(client.auth as never, isNative() ? AUTH_LINK : typeof location === 'undefined' ? undefined : `${location.origin}${location.pathname}`,
         isNative() ? { google: () => googleSignInNative(client as never) } : {}),
     };
   },

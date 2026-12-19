@@ -87,3 +87,63 @@ export async function watchFullscreen(on: (full: boolean) => void): Promise<() =
   await check();
   return w.onResized(() => { void check(); });
 }
+
+// ───────────── links that come back from Supabase (email confirmation, magic links) ─────────────
+
+/** Where Supabase sends the user after they click an emailed link. The system hands `pace://…` links to this app. */
+export const AUTH_LINK = 'pace://auth-callback';
+
+/** The few supabase-js calls a returning link may need. */
+export interface AuthLinkClient {
+  auth: {
+    exchangeCodeForSession(code: string): Promise<{ error: { message: string } | null }>;
+    setSession(s: { access_token: string; refresh_token: string }): Promise<{ error: { message: string } | null }>;
+    verifyOtp(a: { token_hash: string; type: 'signup' | 'email' | 'magiclink' | 'recovery' | 'invite' | 'email_change' }): Promise<{ error: { message: string } | null }>;
+  };
+}
+export type AuthLinkResult = { kind: 'ignored' } | { kind: 'signed-in' } | { kind: 'error'; message: string };
+
+const OTP_TYPES = ['signup', 'email', 'magiclink', 'recovery', 'invite', 'email_change'] as const;
+
+/**
+ * Finish whatever a `pace://auth-callback` link carries. Supabase puts the answer in one of three places depending on how the
+ * project is set up, so all are handled: `?code=` (PKCE, what this app uses), `#access_token=&refresh_token=` (implicit), and
+ * `?token_hash=&type=` (a customised email template). Failures arrive as `error_description`, in the query or the #fragment.
+ * Anything that is not our link is ignored.
+ */
+export async function handleAuthLink(client: AuthLinkClient, raw: string): Promise<AuthLinkResult> {
+  let url: URL;
+  try { url = new URL(raw); } catch { return { kind: 'ignored' }; }
+  if (url.protocol !== 'pace:' || url.host !== 'auth-callback') return { kind: 'ignored' };
+  const q = new URLSearchParams(url.search), h = new URLSearchParams(url.hash.replace(/^#/, ''));
+  const get = (k: string) => q.get(k) ?? h.get(k);
+  const fail = (m: string): AuthLinkResult => ({ kind: 'error', message: m });
+
+  const problem = get('error_description') ?? get('error');
+  if (problem) return fail(problem.replace(/\+/g, ' '));
+  try {
+    const code = get('code'), access = get('access_token'), refresh = get('refresh_token'), hash = get('token_hash'), type = get('type');
+    let error: { message: string } | null;
+    if (code) ({ error } = await client.auth.exchangeCodeForSession(code));
+    else if (access && refresh) ({ error } = await client.auth.setSession({ access_token: access, refresh_token: refresh }));
+    else if (hash && type && (OTP_TYPES as readonly string[]).includes(type)) ({ error } = await client.auth.verifyOtp({ token_hash: hash, type: type as (typeof OTP_TYPES)[number] }));
+    else return fail('That link was incomplete. Log in with your email and password.');
+    if (!error) return { kind: 'signed-in' };
+    // The code can only be redeemed by the app that asked for it. Opened elsewhere, the email is still confirmed.
+    if (/code verifier|verifier/i.test(error.message)) return fail('Your email is confirmed, but this link was started somewhere else. Log in here with your email and password.');
+    if (/expired|invalid/i.test(error.message)) return fail('That link has expired or was already used. If you have confirmed your email, just log in.');
+    return fail(error.message);
+  } catch (e) { return fail((e as Error).message); }
+}
+
+/**
+ * Listen for `pace://` links, including the one that launched the app. macOS only delivers them to a bundled app installed in
+ * /Applications (the scheme is registered by the app bundle), so this does nothing under `tauri dev`.
+ */
+export async function watchAuthLinks(client: AuthLinkClient, onResult: (r: AuthLinkResult) => void): Promise<() => void> {
+  const { getCurrent, onOpenUrl } = await import('@tauri-apps/plugin-deep-link');
+  const seen = new Set<string>();                         // a code works once; the same link can be reported twice (launch URL, then event)
+  const run = (urls: string[] | null) => { for (const u of urls ?? []) { if (seen.has(u)) continue; seen.add(u); void handleAuthLink(client, u).then(r => { if (r.kind !== 'ignored') onResult(r); }); } };
+  run(await getCurrent());
+  return onOpenUrl(run);
+}

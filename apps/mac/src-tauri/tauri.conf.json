@@ -26,6 +26,9 @@
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co"
     }
   },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["pace"] } }
+  },
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],

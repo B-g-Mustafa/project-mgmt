@@ -131,7 +131,7 @@ function SignIn({ controller, pending }: { controller: SyncController; pending: 
       e.preventDefault();
       void run(async () => {
         if (!signup) { await controller.signInWithPassword(email, password); return; }
-        if ((await controller.signUpWithPassword(email, password)) === 'confirm-email') { setMode('login'); setPassword(''); setNotice(`Account created. We sent a confirmation link to ${email.trim()}. Open it, then log in here.`); }
+        if ((await controller.signUpWithPassword(email, password)) === 'confirm-email') { setMode('login'); setPassword(''); setNotice(`Account created. We sent a confirmation link to ${email.trim()}. Open it and you will be signed in; if that does not happen, log in here.`); }
       });
     }}>
       {head}

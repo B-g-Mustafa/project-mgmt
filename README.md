@@ -70,7 +70,7 @@ The publishable key is safe to ship in an app. Never put the `service_role` key 
 **3. Set up sign-in** (Supabase dashboard → Authentication):
 
 - **Google** is the main way to log in (setup below). **Email** provider: leave it **on** so people can also create an email + password account; no email is sent for that unless you keep *Confirm email* on.
-- **URL Configuration**: Site URL `http://localhost:5173` (or wherever you host the web app), and add it to Redirect URLs.
+- **URL Configuration**: Site URL `http://localhost:5173` (or wherever you host the web app). Under **Redirect URLs** add that address too, plus `pace://auth-callback` for the Mac app (confirmation emails return to the app through it) and `http://localhost:*` (Google sign-in on the Mac).
 - **Email Templates**: add `{{ .Token }}` to the *Magic Link* template so emails contain the 6-digit code.
 - **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled. For the **Mac app** also add `http://localhost:*` to Redirect URLs: the app opens Google in your browser and receives the answer on a one-time local address. For the **iPhone app** add `pace://auth-callback` to Redirect URLs.
 
@@ -105,6 +105,8 @@ cd apps/mac
 npm run dev                     # development window with live reload
 npm run build                   # release build
 ```
+
+**Email confirmation links open the app.** The Mac app registers the `pace://` link type, and macOS only does that for the built app installed in **/Applications** (not under `npm run dev`). So: build, drag `Pace.app` into Applications, run it from there, and make sure `pace://auth-callback` is in Supabase's Redirect URLs (above). Create an account, click the link in the email, and the app comes to the front already signed in.
 
 The release build produces `apps/mac/src-tauri/target/release/bundle/macos/Pace.app` and a `.dmg` next to it. Drag `Pace.app` into Applications. It is unsigned, so macOS will warn the first time: right-click the app and choose Open.
 
