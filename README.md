@@ -72,7 +72,7 @@ The publishable key is safe to ship in an app. Never put the `service_role` key 
 - **Google** is the main way to log in (setup below). **Email** provider: leave it **on** so people can also create an email + password account; no email is sent for that unless you keep *Confirm email* on.
 - **URL Configuration**: Site URL `http://localhost:5173` (or wherever you host the web app), and add it to Redirect URLs.
 - **Email Templates**: add `{{ .Token }}` to the *Magic Link* template so emails contain the 6-digit code.
-- **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled. For the **Mac app** also add `http://localhost:*` to Redirect URLs: the app opens Google in your browser and receives the answer on a one-time local address.
+- **Google (optional)**: create an OAuth client in the [Google Cloud console](https://console.cloud.google.com/apis/credentials) (type *Web application*) and add `https://<your-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then in Supabase go to Authentication → Sign In / Providers → Google, enable it and paste the client ID and secret. The "Continue with Google" button works as soon as the provider is enabled. For the **Mac app** also add `http://localhost:*` to Redirect URLs: the app opens Google in your browser and receives the answer on a one-time local address. For the **iPhone app** add `pace://auth-callback` to Redirect URLs.
 
 **Accounts and privacy.** Each person signs up (Google, email + password, or emailed code) and gets their own private data. It is one shared Postgres database, not one database per user: every row carries its owner, and database rules (row-level security) make it impossible to read or change anyone else's rows. Details and the checks that prove it: [`docs/06-sync-and-ios.md`](docs/06-sync-and-ios.md).
 
@@ -88,9 +88,9 @@ It confirms the project is reachable, email sign-in is on, both tables exist and
 
 | Sign-in method | Web | Mac | iPhone |
 |---|---|---|---|
-| Continue with Google | yes | yes, **written but untested** (opens your browser) | not yet |
-| Email + password (create account, log in) | yes | yes | not yet |
-| Emailed one-time code | not offered in the app | not offered | yes (the only method) |
+| Continue with Google | yes | yes, **written but untested** (opens your browser) | yes, **written but untested** (system sign-in sheet) |
+| Email + password (create account, log in) | yes | yes | yes |
+| Emailed one-time code | not offered | not offered | not offered |
 
 Notes: Supabase's built-in email sender allows only a few emails per hour, so use your own SMTP for real use. Free projects pause after about a week of inactivity; restore them from the dashboard.
 
@@ -123,11 +123,11 @@ cd ios && xcodegen              # creates Pace.xcodeproj
 open Pace.xcodeproj
 ```
 
-In Xcode: select your iPhone or a simulator, set your team under *Signing & Capabilities*, press Run. Sign in with the same email you use on the web app; your projects appear. Projects are created in the web or Mac app; the phone is for tracking, ticking tasks and quick-adding.
+In Xcode: select your iPhone or a simulator, set your team under *Signing & Capabilities*, press Run. Sign in with the same Google account or email and password you use on the web app; your projects appear. Projects are created in the web or Mac app; the phone is for tracking, ticking tasks and quick-adding.
 
 Without XcodeGen, the manual steps are in [`ios/README.md`](ios/README.md).
 
-> **Status:** the engine, storage, sync and app logic have 81 passing tests. The screens were type-checked but never run, and the Xcode project spec has not been run. Expect small fixes.
+> **Status:** the engine, storage, sync and app logic have 97 passing tests. The screens were type-checked but never run, and the Xcode project spec has not been run. Expect small fixes.
 
 ## Use another database
 
@@ -264,7 +264,7 @@ design/         Interactive design prototype, and the logo masters (design/brand
 |---|---|
 | `npm test` | 426 TypeScript tests |
 | `npm run typecheck` | Type-check every package |
-| `npm run ios:test` | 81 Swift tests (command line tools are enough) |
+| `npm run ios:test` | 97 Swift tests (command line tools are enough) |
 | `npm run sync:doctor` | Check your Supabase project from the outside |
 | `npm run db:migrate` | Apply `supabase/migrations/*.sql` using `DATABASE_URL` |
 | `npm run ios:config` | Generate the iPhone app's settings from `.env` |

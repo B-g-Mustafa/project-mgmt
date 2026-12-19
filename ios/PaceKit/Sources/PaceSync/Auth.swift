@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 import Security
 
-public enum AuthErrorKind: String, Sendable, Equatable { case invalidCode, rateLimit, network, disabled, other }
+public enum AuthErrorKind: String, Sendable, Equatable { case invalidCode, invalidCredentials, weakPassword, exists, unconfirmed, rateLimit, network, disabled, cancelled, other }
 public struct AuthError: Error, Equatable, Sendable, LocalizedError {
     public let kind: AuthErrorKind
     public let message: String
@@ -83,6 +84,51 @@ public actor SupabaseAuth {
         return s
     }
 
+    // ───────────── password ─────────────
+    public func signInWithPassword(email: String, password: String) async throws -> AuthSession {
+        let data = try await post("auth/v1/token", query: [URLQueryItem(name: "grant_type", value: "password")], body: ["email": email.trimmingCharacters(in: .whitespaces), "password": password])
+        guard let s = parseSession(data) else { throw AuthError(.invalidCredentials, "That email and password do not match.") }
+        current = s; store.save(s)
+        return s
+    }
+
+    public enum SignUpResult: Equatable, Sendable { case signedIn(AuthSession), confirmEmail }
+
+    /// Creates an account. Depending on the project's settings the user is signed in at once, or must first open the link
+    /// in a confirmation email (`.confirmEmail`).
+    public func signUp(email: String, password: String) async throws -> SignUpResult {
+        let data = try await post("auth/v1/signup", body: ["email": email.trimmingCharacters(in: .whitespaces), "password": password])
+        if let s = parseSession(data) { current = s; store.save(s); return .signedIn(s) }
+        // Supabase hides "already registered" by answering with a user that has no identities
+        let o = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+        let user = (o["user"] as? [String: Any]) ?? o
+        if let ids = user["identities"] as? [Any], ids.isEmpty { throw AuthError(.exists, "An account with this email already exists. Log in instead.") }
+        return .confirmEmail
+    }
+
+    // ───────────── Google (OAuth with PKCE) ─────────────
+    /// What to open in the browser, and the secret needed to finish. Keep the verifier until the browser comes back.
+    public struct OAuthRequest: Equatable, Sendable { public let url: URL; public let verifier: String }
+
+    /// The Google sign-in page address. `redirectTo` must be listed under Redirect URLs in the Supabase dashboard.
+    public nonisolated func googleRequest(redirectTo: String, verifier: String = PKCE.makeVerifier()) -> OAuthRequest {
+        let q = [URLQueryItem(name: "provider", value: "google"), URLQueryItem(name: "redirect_to", value: redirectTo),
+                 URLQueryItem(name: "code_challenge", value: PKCE.challenge(for: verifier)), URLQueryItem(name: "code_challenge_method", value: "s256")]
+        return OAuthRequest(url: config.endpoint("auth/v1/authorize", query: q), verifier: verifier)
+    }
+
+    /// Trades the `?code=…` the browser came back with for a session.
+    public func completeOAuth(callback: URL, request: OAuthRequest) async throws -> AuthSession {
+        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ k: String) -> String? { items.first { $0.name == k }?.value }
+        if let failure = value("error_description") ?? value("error") { throw AuthError(.other, failure.replacingOccurrences(of: "+", with: " ")) }
+        guard let code = value("code") else { throw AuthError(.other, "Google did not send back a sign-in code. Try again.") }
+        let data = try await post("auth/v1/token", query: [URLQueryItem(name: "grant_type", value: "pkce")], body: ["auth_code": code, "code_verifier": request.verifier])
+        guard let s = parseSession(data) else { throw AuthError(.other, "Google sign-in did not return a session. Try again.") }
+        current = s; store.save(s)
+        return s
+    }
+
     /// A token that is valid now: refreshed first if it is about to expire. Throws `SyncError(.auth)` if signed out.
     public func accessToken(forceRefresh: Bool = false) async throws -> String {
         guard let s = current else { throw SyncError(.auth, "Not signed in") }
@@ -117,8 +163,8 @@ public actor SupabaseAuth {
     }
 
     // ───────────── plumbing ─────────────
-    private func post(_ path: String, body: [String: Any]) async throws -> Data {
-        var req = URLRequest(url: config.endpoint(path))
+    private func post(_ path: String, query: [URLQueryItem] = [], body: [String: Any]) async throws -> Data {
+        var req = URLRequest(url: config.endpoint(path, query: query))
         req.httpMethod = "POST"; req.httpBody = try JSONSerialization.data(withJSONObject: body)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
         let data: Data, resp: HTTPURLResponse
@@ -133,13 +179,17 @@ public actor SupabaseAuth {
         if status == 429 || code == "over_email_send_rate_limit" || msg.range(of: "rate limit|too many", options: [.regularExpression, .caseInsensitive]) != nil {
             return AuthError(.rateLimit, "Too many sign-in emails were requested. Wait a few minutes and try again.")
         }
+        if code == "invalid_credentials" || msg.range(of: "invalid login credentials", options: .caseInsensitive) != nil { return AuthError(.invalidCredentials, "That email and password do not match.") }
+        if code == "weak_password" || msg.range(of: "password should be|weak password", options: [.regularExpression, .caseInsensitive]) != nil { return AuthError(.weakPassword, msg) }
+        if code == "user_already_exists" || code == "email_exists" || msg.range(of: "already registered|already exists", options: [.regularExpression, .caseInsensitive]) != nil { return AuthError(.exists, "An account with this email already exists. Log in instead.") }
+        if code == "email_not_confirmed" || msg.range(of: "email not confirmed", options: .caseInsensitive) != nil { return AuthError(.unconfirmed, "Confirm your email first: open the link we sent you, then log in.") }
         // a bad email ADDRESS is not a bad code: keep the server's wording so the user can fix the address
         if code == "email_address_invalid" || code == "validation_failed" || msg.range(of: "email address", options: .caseInsensitive) != nil { return AuthError(.other, msg) }
         if code == "otp_expired" || msg.range(of: "expired|invalid", options: [.regularExpression, .caseInsensitive]) != nil {
             return AuthError(.invalidCode, "That code is wrong or has expired. Request a new one.")
         }
         if code == "signup_disabled" || code == "otp_disabled" || msg.range(of: "signups? not allowed|disabled", options: [.regularExpression, .caseInsensitive]) != nil {
-            return AuthError(.disabled, "This server does not allow signing in with email codes.")
+            return AuthError(.disabled, "This sign-in method is not enabled for this project.")
         }
         return AuthError(.other, msg)
     }
@@ -151,4 +201,14 @@ public actor SupabaseAuth {
         let expires = (o["expires_at"] as? Double) ?? (o["expires_at"] as? Int).map(Double.init) ?? now().timeIntervalSince1970 + ((o["expires_in"] as? Double) ?? 3600)
         return AuthSession(accessToken: access, refreshToken: refresh, expiresAt: expires, userId: id, email: (user["email"] as? String) ?? fallbackEmail)
     }
+}
+
+/// PKCE (RFC 7636): the browser never sees a secret that could be replayed, only a hash of one we keep.
+public enum PKCE {
+    private static func base64url(_ d: Data) -> String {
+        d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+    /// 43 characters of unguessable randomness.
+    public static func makeVerifier() -> String { base64url(Data((0..<32).map { _ in UInt8.random(in: 0...255) })) }
+    public static func challenge(for verifier: String) -> String { base64url(Data(SHA256.hash(data: Data(verifier.utf8)))) }
 }

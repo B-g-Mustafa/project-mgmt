@@ -24,6 +24,7 @@ public final class AppModel: ObservableObject {
     private let store: LocalStore
     private let auth: SupabaseAuth
     private let engine: SyncEngine
+    private let webAuth: WebAuthenticator
     private let clock: @Sendable () -> Date
     private let uploadDelay: TimeInterval
     private let retryDelays: [TimeInterval]
@@ -33,8 +34,8 @@ public final class AppModel: ObservableObject {
     private var failures = 0
 
     public init(store: LocalStore, auth: SupabaseAuth, remote: SyncRemote, clock: @escaping @Sendable () -> Date = { Date() },
-                uploadDelay: TimeInterval = 0.8, retryDelays: [TimeInterval] = [5, 15, 60, 300]) {
-        self.store = store; self.auth = auth; self.clock = clock; self.uploadDelay = uploadDelay; self.retryDelays = retryDelays
+                uploadDelay: TimeInterval = 0.8, retryDelays: [TimeInterval] = [5, 15, 60, 300], webAuth: WebAuthenticator = SystemWebAuthenticator()) {
+        self.webAuth = webAuth; self.store = store; self.auth = auth; self.clock = clock; self.uploadDelay = uploadDelay; self.retryDelays = retryDelays
         self.engine = SyncEngine(store: store, remote: remote, now: clock)
     }
 
@@ -62,7 +63,33 @@ public final class AppModel: ObservableObject {
     public func sendCode(email: String) async throws { try await auth.sendCode(email: email) }
 
     public func verifyCode(email: String, code: String) async throws {
-        let s = try await auth.verifyCode(email: email, code: code)
+        try await finishSignIn(try await auth.verifyCode(email: email, code: code))
+    }
+
+    public func signInWithPassword(email: String, password: String) async throws {
+        try await finishSignIn(try await auth.signInWithPassword(email: email, password: password))
+    }
+
+    public enum SignUpOutcome: Equatable { case signedIn, confirmEmail }
+    /// `.confirmEmail`: the account exists but the project wants the address confirmed first, so the user logs in after that.
+    public func signUp(email: String, password: String) async throws -> SignUpOutcome {
+        switch try await auth.signUp(email: email, password: password) {
+        case .signedIn(let s): try await finishSignIn(s); return .signedIn
+        case .confirmEmail: return .confirmEmail
+        }
+    }
+
+    /// Google, in the system's sign-in sheet. A cancelled sheet throws `AuthError(.cancelled)`: the screen stays as it was.
+    public func signInWithGoogle() async throws {
+        let request = auth.googleRequest(redirectTo: Self.oauthRedirect)
+        let callback = try await webAuth.authenticate(url: request.url, callbackScheme: Self.oauthScheme)
+        try await finishSignIn(try await auth.completeOAuth(callback: callback, request: request))
+    }
+
+    /// Add this exact address to Redirect URLs in the Supabase dashboard (Authentication → URL Configuration).
+    public static let oauthScheme = "pace", oauthRedirect = "pace://auth-callback"
+
+    private func finishSignIn(_ s: AuthSession) async throws {
         if let previous = try await store.getMeta("syncUser"), previous != s.userId {
             await wipeLocal()
             notice = "This device held another account's data. It was removed."

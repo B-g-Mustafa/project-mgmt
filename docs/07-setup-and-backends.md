@@ -43,7 +43,7 @@ If nothing is set, the web app is simply local-only. If something is half set, t
 
 **Mac app and Google.** The Mac window has no web address for Google to return to, so the app starts a one-time server on `http://localhost:53682` to `53686` (the plugin picks the first free port), opens Google's page in your normal browser, and receives the answer there. Add `http://localhost:*` to Supabase's Redirect URLs. This part is written but has not been run; the first time you use it, check that your browser reaches "You are signed in to Pace" and that the app then shows Synced.
 
-Not yet: password or Google sign-in in the iPhone app. It still signs in with an emailed code; or create the account on the web first and use the same email.
+**iPhone app.** It offers Google and email + password on its first screen. Google uses the system's sign-in sheet; add `pace://auth-callback` to Supabase's Redirect URLs for it to work. It is written and unit-tested (including the PKCE hash against the RFC's test vector) but has not been run on a device.
 
 The emailed one-time code still exists in the code but the web and Mac apps no longer offer it.
 

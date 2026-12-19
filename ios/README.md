@@ -4,7 +4,7 @@ A minimal native app to **track progress on the go**: see where every project st
 
 | Screen | |
 |---|---|
-| Sign in | Email code (no password) |
+| Sign in | Continue with Google, or log in / create an account with email and password. Dark branded screen with the logo |
 | Projects | Top-level projects with a progress ring and `done/total` |
 | Project | Subprojects, then the task tree. Tap a circle to tick; ticking a group ticks everything in it, with an **Undo** bar |
 | Dashboard | Ring, remaining, overdue, due this week, progress by section |
@@ -19,7 +19,7 @@ Written on a machine with only the Swift command line tools (no full Xcode, no i
 
 | Part | Verified how |
 |---|---|
-| **Engine**: progress counts, tick and cascade, add, remove, dashboard metrics | 81 tests (`npm run ios:test`), including the shared `schema/fixtures/engine-cases.json` and `nested-projects.json` that the TypeScript tests also use |
+| **Engine**: progress counts, tick and cascade, add, remove, dashboard metrics | 97 tests (`npm run ios:test`), including the shared `schema/fixtures/engine-cases.json` and `nested-projects.json` that the TypeScript tests also use |
 | **Order keys and timestamps** | 720 key results and 17 timestamp cases generated from the real TypeScript libraries (`schema/fixtures/order-keys.json`, `timestamps.json`); Swift must match every one |
 | **Local database** (SQLite) | The same contract tests as the TypeScript stores, on a real file; migrations, crash-safe batches |
 | **Sync engine** (push, pull, newest-wins, quarantine of refused rows, offline, 30-day resync) | Tested with two simulated devices against an in-memory server |
@@ -44,6 +44,15 @@ open Pace.xcodeproj         # pick your iPhone or a simulator, set your team und
 Without XcodeGen: in Xcode choose **File → New → Project → iOS App** (Interface: SwiftUI, name Pace), delete its generated source files, drag `ios/App/PaceApp.swift` in, **File → Add Package Dependencies → Add Local…** and pick `ios/PaceKit` (add the `PaceScreens` and `PaceUI` products), then in the target's **Info** tab add two keys, `PaceSupabaseURL` = `$(PACE_SUPABASE_URL)` and `PaceSupabasePublishableKey` = `$(PACE_SUPABASE_PUBLISHABLE_KEY)`, and set `ios/Config/Pace.xcconfig` as the configuration file for Debug and Release.
 
 Run on your own iPhone with a free Apple ID (the app expires after 7 days) or with a paid Apple Developer membership (TestFlight).
+
+## Google sign-in on the iPhone
+
+The app opens Google in the system's sign-in sheet and comes back through the address `pace://auth-callback`. For that to work:
+
+1. Enable the Google provider in Supabase (Authentication → Sign In / Providers → Google), as described in the main README.
+2. Add `pace://auth-callback` under Authentication → URL Configuration → **Redirect URLs**.
+
+No change is needed in Xcode (the sheet does not need a registered URL scheme). If tapping the button shows "sign-in was cancelled" straight away, or Google's page ends with an error, check step 2 first.
 
 ## Settings come from `.env`
 

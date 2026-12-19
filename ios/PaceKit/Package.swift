@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "PaceCore"),
         .target(name: "PaceSync", dependencies: ["PaceCore"]),
         .target(name: "PaceUI", dependencies: ["PaceCore", "PaceSync"]),
-        .target(name: "PaceScreens", dependencies: ["PaceCore", "PaceSync", "PaceUI"]),
+        .target(name: "PaceScreens", dependencies: ["PaceCore", "PaceSync", "PaceUI"], resources: [.process("Resources")]),
         .testTarget(name: "PaceTests", dependencies: ["PaceCore", "PaceSync", "PaceUI"]),
     ]
 )
