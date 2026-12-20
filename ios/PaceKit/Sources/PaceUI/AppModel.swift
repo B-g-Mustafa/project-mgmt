@@ -11,7 +11,11 @@ import PaceSync
 @MainActor
 public final class AppModel: ObservableObject {
     public enum Phase: Equatable { case starting, signedOut, ready }
-    public struct UndoOffer: Equatable { public let message: String; let restore: [TaskItem] }
+    public struct UndoOffer: Equatable {
+        public let message: String
+        let restore: [TaskItem]
+        var restoreProjects: [Project] = []
+    }
 
     @Published public private(set) var phase: Phase = .starting
     @Published public private(set) var workspace = Workspace()
@@ -20,6 +24,10 @@ public final class AppModel: ObservableObject {
     @Published public private(set) var undoOffer: UndoOffer?
     /// A one-line message the user should see once (an error, or why data was removed).
     @Published public var notice: String?
+    /// How the app looks: follow the phone, or always light or dark. Remembered between launches.
+    @Published public var theme: ThemeChoice { didSet { defaults.set(theme.rawValue, forKey: Self.themeKey) } }
+    static let themeKey = "pace.theme"
+    private let defaults: UserDefaults
 
     private let store: LocalStore
     private let auth: SupabaseAuth
@@ -34,7 +42,8 @@ public final class AppModel: ObservableObject {
     private var failures = 0
 
     public init(store: LocalStore, auth: SupabaseAuth, remote: SyncRemote, clock: @escaping @Sendable () -> Date = { Date() },
-                uploadDelay: TimeInterval = 0.8, retryDelays: [TimeInterval] = [5, 15, 60, 300], webAuth: WebAuthenticator = SystemWebAuthenticator()) {
+                uploadDelay: TimeInterval = 0.8, retryDelays: [TimeInterval] = [5, 15, 60, 300], webAuth: WebAuthenticator = SystemWebAuthenticator(), defaults: UserDefaults = .standard) {
+        self.defaults = defaults; self.theme = ThemeChoice(rawValue: defaults.string(forKey: Self.themeKey) ?? "") ?? .system
         self.webAuth = webAuth; self.store = store; self.auth = auth; self.clock = clock; self.uploadDelay = uploadDelay; self.retryDelays = retryDelays
         self.engine = SyncEngine(store: store, remote: remote, now: clock)
     }
@@ -181,17 +190,99 @@ public final class AppModel: ObservableObject {
         undoOffer = nil
         await serial {
             let now = Iso.now(self.clock)
-            _ = await self.save(offer.restore.map { var t = $0; t.updatedAt = now; return t })
+            _ = await self.save(offer.restore.map { var t = $0; t.updatedAt = now; return t },
+                                projects: offer.restoreProjects.map { var p = $0; p.updatedAt = now; return p })
         }
     }
     public func dismissUndo() { undoOffer = nil }
 
-    private func save(_ tasks: [TaskItem]) async -> Bool {
-        do { try await store.commit(projects: [], tasks: tasks) }
+    private func save(_ tasks: [TaskItem], projects: [Project] = []) async -> Bool {
+        do { try await store.commit(projects: projects, tasks: tasks) }
         catch { notice = "Could not save your change: \(error)"; return false }
-        workspace.apply(tasks: tasks)
+        workspace.apply(projects: projects, tasks: tasks)
         scheduleUpload()
         return true
+    }
+
+    /// What to tell the person when a command is refused: our own validation messages as they are, anything else generically.
+    private func explain(_ error: Error) -> String {
+        if case WorkspaceError.invalid(let m) = error { return m }
+        switch error {
+        case WorkspaceError.projectCycle: return "A project cannot be moved inside itself."
+        case WorkspaceError.projectTooDeep: return "Projects can be nested at most \(Workspace.maxProjectDepth) levels deep."
+        case WorkspaceError.tooDeep: return "Tasks can be nested at most \(Workspace.maxTaskDepth) levels deep."
+        default: return "That did not work: \(error)"
+        }
+    }
+
+    // ───────────── projects ─────────────
+
+    /// Creates a project, or a subproject when `parentId` is given. Returns it, or nil (with `notice` set) if something was not acceptable.
+    @discardableResult
+    public func createProject(name: String, shortDescription: String = "", longDescription: String = "", color: String? = nil, priority: Int = 0, dueDate: String? = nil, parentId: String? = nil) async -> Project? {
+        var made: Project?
+        await serial {
+            do {
+                let p = try self.workspace.addProject(parentId: parentId, name: name, shortDescription: shortDescription, longDescription: longDescription, color: color, priority: priority, dueDate: dueDate, now: Iso.now(self.clock))
+                if await self.save([], projects: [p]) { made = p; self.undoOffer = nil }
+            } catch { self.notice = self.explain(error) }
+        }
+        return made
+    }
+
+    /// Edits a project; `newParent` (only when given) also moves it, to the top level if it is `.some(nil)`. All in one save.
+    @discardableResult
+    public func editProject(_ id: String, _ patch: ProjectPatch, newParent: String?? = nil) async -> Bool {
+        var ok = false
+        await serial {
+            do {
+                let now = Iso.now(self.clock)
+                var p = try self.workspace.editProject(id, patch, now: now)
+                if let target = newParent, target != self.workspace.projects[id]?.parentId {
+                    let moved = try self.workspace.moveProject(id, to: target, now: now)
+                    p.parentId = moved.parentId; p.position = moved.position
+                }
+                ok = await self.save([], projects: [p])
+            } catch { self.notice = self.explain(error) }
+        }
+        return ok
+    }
+
+    /// Deletes a project with its subprojects and every task in them. Offers Undo.
+    public func deleteProject(_ id: String) async {
+        await serial {
+            guard let project = self.workspace.projects[id], let gone = try? self.workspace.removeProject(id, now: Iso.now(self.clock)) else { return }
+            let beforeProjects = gone.projects.compactMap { self.workspace.projects[$0.id] }, beforeTasks = gone.tasks.compactMap { self.workspace.tasks[$0.id] }
+            guard await self.save(gone.tasks, projects: gone.projects) else { return }
+            let n = gone.tasks.count
+            self.undoOffer = UndoOffer(message: "Deleted “\(project.name)”\(n > 0 ? " and \(n) task\(n == 1 ? "" : "s")" : "")", restore: beforeTasks, restoreProjects: beforeProjects)
+        }
+    }
+
+    // ───────────── editing tasks ─────────────
+
+    /// Edits a task's details. `dueDate: .some(nil)` clears the date.
+    @discardableResult
+    public func editTask(_ id: String, title: String? = nil, shortDescription: String? = nil, description: String? = nil, dueDate: String?? = nil, priority: Int? = nil, tags: [String]? = nil) async -> Bool {
+        var ok = false
+        await serial {
+            do {
+                let t = try self.workspace.editTask(id, title: title, shortDescription: shortDescription, description: description, dueDate: dueDate, priority: priority, tags: tags, now: Iso.now(self.clock))
+                ok = await self.save([t])
+            } catch { self.notice = self.explain(error) }
+        }
+        return ok
+    }
+
+    /// Deletes a task and everything under it. Offers Undo.
+    public func deleteTask(_ id: String) async {
+        await serial {
+            guard let task = self.workspace.tasks[id], let gone = try? self.workspace.removeTask(id, now: Iso.now(self.clock)) else { return }
+            let before = gone.compactMap { self.workspace.tasks[$0.id] }
+            guard await self.save(gone) else { return }
+            let n = gone.count
+            self.undoOffer = UndoOffer(message: "Deleted “\(task.title)”\(n > 1 ? " and \(n - 1) subtask\(n == 2 ? "" : "s")" : "")", restore: before)
+        }
     }
 
     private func reload() async {

@@ -119,10 +119,13 @@ public actor SQLiteStore: LocalStore {
         "CREATE TABLE outbox_tasks (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, updated_at TEXT NOT NULL)",
         "CREATE TABLE rejected (n INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, id TEXT NOT NULL, reason TEXT NOT NULL)",
         "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",
+    ], [
+        // 2: projects get a priority (0 none … 3 high). Same step as the Mac app's database.
+        "ALTER TABLE projects ADD COLUMN priority INTEGER NOT NULL DEFAULT 0",
     ]]
 
     private let db: SQLiteDatabase
-    private static let pcols = "id, parent_id, position, name, short_description, long_description, status, color, due_date, created_at, updated_at, deleted_at"
+    private static let pcols = "id, parent_id, position, name, short_description, long_description, status, color, priority, due_date, created_at, updated_at, deleted_at"
     private static let tcols = "id, project_id, parent_id, position, title, short_description, description, done, completed_at, due_date, priority, tags, collapsed, created_at, updated_at, deleted_at"
     private static let chunk = 400          // under SQLite's default 999-variable limit
 
@@ -145,15 +148,15 @@ public actor SQLiteStore: LocalStore {
     private static func opt(_ s: String?) -> SQLValue { s.map(SQLValue.text) ?? .null }
 
     private static func project(_ r: [String: SQLValue]) -> Project {
-        Project(id: text(r["id"]), parentId: textOpt(r["parent_id"]), position: text(r["position"]), name: text(r["name"]), shortDescription: text(r["short_description"]), longDescription: text(r["long_description"]), status: ProjectStatus(rawValue: text(r["status"])) ?? .active, color: textOpt(r["color"]), dueDate: textOpt(r["due_date"]), createdAt: text(r["created_at"]), updatedAt: text(r["updated_at"]), deletedAt: textOpt(r["deleted_at"]))
+        Project(id: text(r["id"]), parentId: textOpt(r["parent_id"]), position: text(r["position"]), name: text(r["name"]), shortDescription: text(r["short_description"]), longDescription: text(r["long_description"]), status: ProjectStatus(rawValue: text(r["status"])) ?? .active, color: textOpt(r["color"]), priority: Int(int(r["priority"])), dueDate: textOpt(r["due_date"]), createdAt: text(r["created_at"]), updatedAt: text(r["updated_at"]), deletedAt: textOpt(r["deleted_at"]))
     }
     private static func task(_ r: [String: SQLValue]) -> TaskItem {
         let tags = (try? JSONDecoder().decode([String].self, from: Data(text(r["tags"]).utf8))) ?? []
         return TaskItem(id: text(r["id"]), projectId: text(r["project_id"]), parentId: textOpt(r["parent_id"]), position: text(r["position"]), title: text(r["title"]), shortDescription: text(r["short_description"]), description: text(r["description"]), done: int(r["done"]) == 1, completedAt: textOpt(r["completed_at"]), dueDate: textOpt(r["due_date"]), priority: Int(int(r["priority"])), tags: tags, collapsed: int(r["collapsed"]) == 1, createdAt: text(r["created_at"]), updatedAt: text(r["updated_at"]), deletedAt: textOpt(r["deleted_at"]))
     }
     private static func upsert(_ p: Project) -> SQLStatement {
-        SQLStatement("INSERT OR REPLACE INTO projects (\(pcols)) VALUES (\(Array(repeating: "?", count: 12).joined(separator: ",")))",
-                     [.text(p.id), opt(p.parentId), .text(p.position), .text(p.name), .text(p.shortDescription), .text(p.longDescription), .text(p.status.rawValue), opt(p.color), opt(p.dueDate), .text(p.createdAt), .text(p.updatedAt), opt(p.deletedAt)])
+        SQLStatement("INSERT OR REPLACE INTO projects (\(pcols)) VALUES (\(Array(repeating: "?", count: 13).joined(separator: ",")))",
+                     [.text(p.id), opt(p.parentId), .text(p.position), .text(p.name), .text(p.shortDescription), .text(p.longDescription), .text(p.status.rawValue), opt(p.color), .int(Int64(p.priority)), opt(p.dueDate), .text(p.createdAt), .text(p.updatedAt), opt(p.deletedAt)])
     }
     private static func upsert(_ t: TaskItem) -> SQLStatement {
         let tags = String(decoding: (try? JSONEncoder().encode(t.tags)) ?? Data("[]".utf8), as: UTF8.self)

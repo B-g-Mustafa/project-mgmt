@@ -122,13 +122,27 @@ import Testing
 }
 
 @Suite struct SQLiteMigrations {
+    @Test func aDatabaseFromBeforeProjectsHadAPriorityUpgradesInPlace() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("pace-\(UUID().uuidString).db").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        // exactly what the first release created, with a project already in it
+        let first = try SQLiteStore(path: path, migrations: [SQLiteStore.migrations[0]])
+        try first.raw.batch([SQLStatement("INSERT INTO projects VALUES ('p1', NULL, 'a0', 'Old project', '', '', 'active', '#00b894', NULL, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', NULL)")])
+        let s = try SQLiteStore(path: path)
+        let p = try #require(try await s.loadAll().projects.first)
+        #expect(p.name == "Old project" && p.color == "#00b894" && p.priority == 0)
+        try await s.commit(projects: [proj("p2") { $0.priority = 3 }], tasks: [])
+        #expect(try await s.getProjects(["p2"])[0].priority == 3)
+        #expect(try await s.peekOutbox(limit: 5).projects[0].priority == 3)          // and it is what gets uploaded
+    }
+
     @Test func versionIsRecordedAndANewerFileIsRefused() async throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("pace-\(UUID().uuidString).db").path
         defer { try? FileManager.default.removeItem(atPath: path) }
         let v2 = ["ALTER TABLE tasks ADD COLUMN note TEXT"]
         let a = try SQLiteStore(path: path, migrations: SQLiteStore.migrations + [v2])
-        #expect(try a.raw.select("PRAGMA user_version").first?["user_version"] == .int(2))
-        #expect(throws: SQLiteError.self) { try SQLiteStore(path: path) }           // this build only knows version 1
+        #expect(try a.raw.select("PRAGMA user_version").first?["user_version"] == .int(Int64(SQLiteStore.migrations.count + 1)))
+        #expect(throws: SQLiteError.self) { try SQLiteStore(path: path) }           // this build does not know the newer step
     }
 
     @Test func aFailingStepRollsTheWholeUpgradeBackIncludingTheVersion() async throws {
@@ -138,7 +152,7 @@ import Testing
         try await old.commit(projects: [proj("p1")], tasks: [task("t1")])
         #expect(throws: SQLiteError.self) { try SQLiteStore(path: path, migrations: SQLiteStore.migrations + [["CREATE TABLE half (x)", "THIS IS NOT SQL"]]) }
         let again = try SQLiteStore(path: path)
-        #expect(try again.raw.select("PRAGMA user_version").first?["user_version"] == .int(1))
+        #expect(try again.raw.select("PRAGMA user_version").first?["user_version"] == .int(Int64(SQLiteStore.migrations.count)))
         #expect(try again.raw.select("SELECT name FROM sqlite_master WHERE name = 'half'").isEmpty)
         #expect(try await again.loadAll().tasks.map(\.id) == ["t1"])
     }

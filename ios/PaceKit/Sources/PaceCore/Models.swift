@@ -12,14 +12,15 @@ public struct Project: Equatable, Identifiable, Sendable {
     public var longDescription: String
     public var status: ProjectStatus
     public var color: String?
+    public var priority: Int             // 0 none, 1 low (!), 2 medium (!!), 3 high (!!!)
     public var dueDate: String?          // YYYY-MM-DD
     public var createdAt: String         // normalised ISO 8601 UTC, e.g. 2026-12-10T10:00:00.000Z
     public var updatedAt: String
     public var deletedAt: String?
 
-    public init(id: String, parentId: String? = nil, position: String, name: String, shortDescription: String = "", longDescription: String = "", status: ProjectStatus = .active, color: String? = nil, dueDate: String? = nil, createdAt: String, updatedAt: String, deletedAt: String? = nil) {
+    public init(id: String, parentId: String? = nil, position: String, name: String, shortDescription: String = "", longDescription: String = "", status: ProjectStatus = .active, color: String? = nil, priority: Int = 0, dueDate: String? = nil, createdAt: String, updatedAt: String, deletedAt: String? = nil) {
         self.id = id; self.parentId = parentId; self.position = position; self.name = name; self.shortDescription = shortDescription
-        self.longDescription = longDescription; self.status = status; self.color = color; self.dueDate = dueDate
+        self.longDescription = longDescription; self.status = status; self.color = color; self.priority = priority; self.dueDate = dueDate
         self.createdAt = createdAt; self.updatedAt = updatedAt; self.deletedAt = deletedAt
     }
 }
@@ -61,6 +62,7 @@ public struct ProjectRow: Codable, Equatable, Sendable {
     public var long_description: String
     public var status: ProjectStatus
     public var color: String?
+    public var priority: Int?            // absent on rows written before projects had a priority
     public var due_date: String?
     public var created_at: String
     public var client_updated_at: String
@@ -72,7 +74,7 @@ public struct ProjectRow: Codable, Equatable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(parent_id, forKey: .parent_id); try c.encode(position, forKey: .position)
         try c.encode(name, forKey: .name); try c.encode(short_description, forKey: .short_description); try c.encode(long_description, forKey: .long_description)
-        try c.encode(status, forKey: .status); try c.encode(color, forKey: .color); try c.encode(due_date, forKey: .due_date)
+        try c.encode(status, forKey: .status); try c.encode(color, forKey: .color); try c.encode(priority ?? 0, forKey: .priority); try c.encode(due_date, forKey: .due_date)
         try c.encode(created_at, forKey: .created_at); try c.encode(client_updated_at, forKey: .client_updated_at); try c.encode(deleted_at, forKey: .deleted_at)
     }
 }
@@ -111,9 +113,9 @@ private func norm(_ s: String) -> String { Iso.normalize(s) ?? s }
 private func normOpt(_ s: String?) -> String? { s.flatMap { $0.isEmpty ? nil : norm($0) } }
 
 public extension Project {
-    var row: ProjectRow { ProjectRow(id: id, parent_id: parentId, position: position, name: name, short_description: shortDescription, long_description: longDescription, status: status, color: color, due_date: dueDate, created_at: createdAt, client_updated_at: updatedAt, deleted_at: deletedAt, server_updated_at: nil) }
+    var row: ProjectRow { ProjectRow(id: id, parent_id: parentId, position: position, name: name, short_description: shortDescription, long_description: longDescription, status: status, color: color, priority: priority, due_date: dueDate, created_at: createdAt, client_updated_at: updatedAt, deleted_at: deletedAt, server_updated_at: nil) }
     init(row r: ProjectRow) {
-        self.init(id: r.id, parentId: r.parent_id, position: r.position, name: r.name, shortDescription: r.short_description, longDescription: r.long_description, status: r.status, color: r.color, dueDate: r.due_date, createdAt: norm(r.created_at), updatedAt: norm(r.client_updated_at), deletedAt: normOpt(r.deleted_at))
+        self.init(id: r.id, parentId: r.parent_id, position: r.position, name: r.name, shortDescription: r.short_description, longDescription: r.long_description, status: r.status, color: r.color, priority: min(3, max(0, r.priority ?? 0)), dueDate: r.due_date, createdAt: norm(r.created_at), updatedAt: norm(r.client_updated_at), deletedAt: normOpt(r.deleted_at))
     }
 }
 public extension TaskItem {

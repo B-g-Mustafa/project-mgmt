@@ -12,6 +12,21 @@ public struct Counts: Equatable, Sendable {
 
 public enum WorkspaceError: Error, Equatable {
     case unknownProject(String), unknownTask(String), parentInAnotherProject, tooDeep, notALeaf(String)
+    /// A value the user typed is not acceptable; the message is meant to be shown as it is.
+    case invalid(String)
+    case projectCycle, projectTooDeep
+}
+
+/// The changes an edit of a project may make. A nil field is left as it is; for the two nullable fields,
+/// `.some(nil)` clears the value.
+public struct ProjectPatch: Sendable {
+    public var name: String?, shortDescription: String?, longDescription: String?
+    public var status: ProjectStatus?
+    public var color: String??, dueDate: String??
+    public var priority: Int?
+    public init(name: String? = nil, shortDescription: String? = nil, longDescription: String? = nil, status: ProjectStatus? = nil, color: String?? = nil, priority: Int? = nil, dueDate: String?? = nil) {
+        self.name = name; self.shortDescription = shortDescription; self.longDescription = longDescription; self.status = status; self.color = color; self.priority = priority; self.dueDate = dueDate
+    }
 }
 
 /// The live projects and tasks of one user, with progress worked out. A port of the progress engine in packages/core,
@@ -22,6 +37,7 @@ public enum WorkspaceError: Error, Equatable {
 ///  - it is a value type: change it by `apply`-ing the entities a command returned, then read again
 public struct Workspace: Sendable {
     public static let maxTaskDepth = 64
+    public static let maxProjectDepth = 32
 
     public private(set) var projects: [String: Project] = [:]
     public private(set) var tasks: [String: TaskItem] = [:]
@@ -174,14 +190,96 @@ public struct Workspace: Sendable {
     }
 
     /// Edit the text fields of a task.
-    public func editTask(_ id: String, title: String? = nil, shortDescription: String? = nil, description: String? = nil, dueDate: String?? = nil, priority: Int? = nil, now: String) throws -> TaskItem {
+    public func editTask(_ id: String, title: String? = nil, shortDescription: String? = nil, description: String? = nil, dueDate: String?? = nil, priority: Int? = nil, tags: [String]? = nil, now: String) throws -> TaskItem {
         guard var t = tasks[id] else { throw WorkspaceError.unknownTask(id) }
-        if let v = title { t.title = v }
-        if let v = shortDescription { t.shortDescription = v }
-        if let v = description { t.description = v }
-        if let v = dueDate { t.dueDate = v }
+        if let v = title { t.title = try Self.text(v, max: 200, "The title", required: true) }
+        if let v = shortDescription { t.shortDescription = try Self.text(v, max: 200, "The short description") }
+        if let v = description { t.description = try Self.text(v, max: 10000, "The description") }
+        if let v = dueDate { t.dueDate = try Self.day(v) }
         if let v = priority { t.priority = min(3, max(0, v)) }
+        if let v = tags {
+            var seen = Set<String>(), clean: [String] = []
+            for raw in v { let x = raw.trimmingCharacters(in: .whitespacesAndNewlines); if x.isEmpty { continue }; guard x.count <= 40 else { throw WorkspaceError.invalid("A tag can be at most 40 characters.") }; if seen.insert(x).inserted { clean.append(x) } }
+            t.tags = clean
+        }
         t.updatedAt = now
         return t
+    }
+
+    // ───────────── validation (the same limits as the web and Mac apps) ─────────────
+    private static func text(_ v: String, max: Int, _ what: String, required: Bool = false) throws -> String {
+        let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        if required && t.isEmpty { throw WorkspaceError.invalid("\(what) cannot be empty.") }
+        if t.count > max { throw WorkspaceError.invalid("\(what) can be at most \(max) characters.") }
+        return t
+    }
+    private static func day(_ v: String?) throws -> String? {
+        guard let v, !v.isEmpty else { return nil }
+        guard Iso.dayNumber(v) != nil, v.count == 10 else { throw WorkspaceError.invalid("\(v) is not a real date.") }
+        return v
+    }
+    private static func colour(_ v: String?) throws -> String? {
+        guard let v, !v.isEmpty else { return nil }
+        guard ProjectColor.isHex(v) else { throw WorkspaceError.invalid("A colour looks like #2F5BEA.") }
+        return v.lowercased()
+    }
+    private static func level(_ v: Int) throws -> Int {
+        guard (0...3).contains(v) else { throw WorkspaceError.invalid("Priority must be none, low, medium or high.") }
+        return v
+    }
+    private func projectDepth(_ id: String?) -> Int { var d = 0, cur = id; while let c = cur, let p = projects[c] { d += 1; cur = p.parentId }; return d }
+    private func isInside(_ id: String, of ancestor: String) -> Bool { var cur: String? = id; while let c = cur { if c == ancestor { return true }; cur = projects[c]?.parentId }; return false }
+
+    // ───────────── commands: projects ─────────────
+
+    /// A new project (or subproject if `parentId` is given), placed last among its siblings. A nil colour means
+    /// "a shade of the parent's" for a subproject.
+    public func addProject(id: String = UlidGenerator.shared.next(), parentId: String? = nil, name: String, shortDescription: String = "", longDescription: String = "", color: String? = nil, priority: Int = 0, dueDate: String? = nil, now: String) throws -> Project {
+        if let pid = parentId {
+            guard projects[pid] != nil else { throw WorkspaceError.unknownProject(pid) }
+            guard projectDepth(pid) + 1 <= Self.maxProjectDepth else { throw WorkspaceError.projectTooDeep }
+        }
+        return Project(id: id, parentId: parentId, position: try OrderKey.between(subprojects(of: parentId).last?.position, nil),
+                       name: try Self.text(name, max: 120, "The name", required: true), shortDescription: try Self.text(shortDescription, max: 200, "The short description"),
+                       longDescription: try Self.text(longDescription, max: 20000, "The long description"), status: .active,
+                       color: try Self.colour(color), priority: try Self.level(priority), dueDate: try Self.day(dueDate), createdAt: now, updatedAt: now)
+    }
+
+    public func editProject(_ id: String, _ patch: ProjectPatch, now: String) throws -> Project {
+        guard var p = projects[id] else { throw WorkspaceError.unknownProject(id) }
+        if let v = patch.name { p.name = try Self.text(v, max: 120, "The name", required: true) }
+        if let v = patch.shortDescription { p.shortDescription = try Self.text(v, max: 200, "The short description") }
+        if let v = patch.longDescription { p.longDescription = try Self.text(v, max: 20000, "The long description") }
+        if let v = patch.status { p.status = v }
+        if let v = patch.color { p.color = try Self.colour(v) }
+        if let v = patch.priority { p.priority = try Self.level(v) }
+        if let v = patch.dueDate { p.dueDate = try Self.day(v) }
+        p.updatedAt = now
+        return p
+    }
+
+    /// Move a project (with everything in it) under another, or to the top level, as the last child.
+    public func moveProject(_ id: String, to parentId: String?, now: String) throws -> Project {
+        guard var p = projects[id] else { throw WorkspaceError.unknownProject(id) }
+        if p.parentId == parentId { return p }
+        if let pid = parentId {
+            guard projects[pid] != nil else { throw WorkspaceError.unknownProject(pid) }
+            guard !isInside(pid, of: id) else { throw WorkspaceError.projectCycle }                 // not under itself or one of its own subprojects
+            let subtreeHeight = projectTree(id).map { projectDepth($0) - projectDepth(id) }.max() ?? 0
+            guard projectDepth(pid) + 1 + subtreeHeight <= Self.maxProjectDepth else { throw WorkspaceError.projectTooDeep }
+        }
+        p.parentId = parentId
+        p.position = try OrderKey.between(subprojects(of: parentId).filter { $0.id != id }.last?.position, nil)
+        p.updatedAt = now
+        return p
+    }
+
+    /// Tombstone a project, all of its subprojects and every task in them, so the deletion syncs.
+    public func removeProject(_ id: String, now: String) throws -> (projects: [Project], tasks: [TaskItem]) {
+        guard projects[id] != nil else { throw WorkspaceError.unknownProject(id) }
+        let ids = Set(projectTree(id))
+        let ps = ids.compactMap { projects[$0] }.map { p -> Project in var x = p; x.deletedAt = now; x.updatedAt = now; return x }
+        let ts = tasks.values.filter { ids.contains($0.projectId) }.map { t -> TaskItem in var x = t; x.deletedAt = now; x.updatedAt = now; return x }
+        return (ps, ts)
     }
 }

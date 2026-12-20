@@ -51,3 +51,25 @@ import Testing
         #expect(Color(hex: nil) == nil && Color(hex: "2F5BEA") == nil && Color(hex: "#abc") == nil && Color(hex: "#GGGGGG") == nil)
     }
 }
+
+@Suite struct FormHelpers {
+    @Test func dueDatesRoundTripBetweenTextAndPickerInAnyTimeZone() {
+        for tz in ["UTC", "Pacific/Auckland", "America/Los_Angeles", "Asia/Kolkata"] {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: tz)!
+            for day in ["2026-12-31", "2027-01-01", "2028-02-29", "2026-03-29"] {
+                let d = DayText.date(day, calendar: cal)
+                #expect(d != nil && DayText.string(d!, calendar: cal) == day, "\(tz) \(day)")
+            }
+        }
+        #expect(DayText.date("2027-02-30") == nil && DayText.date("soon") == nil && DayText.date(nil) == nil && DayText.date("2027-1-5") == nil)
+    }
+
+    @Test func theMoveUnderPickerListsProjectsDepthFirstWithoutTheOneBeingMoved() throws {
+        var ws = Workspace()
+        for (id, parent) in [("A", nil), ("B", "A"), ("C", "B"), ("D", nil), ("E", "D")] as [(String, String?)] {
+            ws.apply(projects: [try ws.addProject(id: id, parentId: parent, name: id, now: T0)])
+        }
+        #expect(ws.projectOutline().map { "\($0.project.id)\($0.depth)" } == ["A0", "B1", "C2", "D0", "E1"])
+        #expect(ws.projectOutline(excludingTree: "B").map(\.project.id) == ["A", "D", "E"])          // B and its subproject C are not offered
+    }
+}

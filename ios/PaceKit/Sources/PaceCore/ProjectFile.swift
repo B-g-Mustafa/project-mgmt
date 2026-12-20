@@ -23,6 +23,7 @@ public enum ProjectFile {
         let p = Project(id: ids.next(), parentId: parent, position: key, name: raw["name"] as? String ?? "Untitled",
                         shortDescription: raw["shortDescription"] as? String ?? "", longDescription: raw["longDescription"] as? String ?? "",
                         status: (raw["status"] as? String).flatMap(ProjectStatus.init(rawValue:)) ?? .active, color: raw["color"] as? String,
+                        priority: (raw["priority"] as? String).flatMap { priorityNames.firstIndex(of: $0) } ?? 0,
                         dueDate: raw["dueDate"] as? String, createdAt: created, updatedAt: now)
         projects.append(p)
         var lastTask: String?

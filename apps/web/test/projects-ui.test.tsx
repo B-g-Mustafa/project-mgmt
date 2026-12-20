@@ -138,3 +138,14 @@ describe('project priority in the UI', () => {
     expect(r.violations.map(v => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+describe('colour shades shared with the iPhone app', () => {
+  it('schema/fixtures/colour-variants.json is what colourVariant really returns (the Swift tests must match it too)', () => {
+    const f = JSON.parse(readFileSync(join(__dirname, '../../../schema/fixtures/colour-variants.json'), 'utf8')) as { cases: Array<{ hex: string; depth: number; idx: number; expect: string }> };
+    expect(f.cases.length).toBeGreaterThan(100);
+    for (const c of f.cases) expect(colourVariant(c.hex, c.depth, c.idx), JSON.stringify(c)).toBe(c.expect);
+  });
+});

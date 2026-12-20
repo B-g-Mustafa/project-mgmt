@@ -72,3 +72,17 @@ public struct UndoBar: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+
+/// A project's priority as exclamation marks: ! low, !! medium, !!! high. Nothing for none.
+public struct PriorityMark: View {
+    let level: Int
+    public init(level: Int) { self.level = level }
+    public var body: some View {
+        if level > 0 {
+            Text(String(repeating: "!", count: min(3, level))).font(.subheadline.weight(.heavy))
+                .foregroundStyle(level >= 3 ? Color.red : level == 2 ? Color.orange : Color.secondary)
+                .accessibilityLabel(["", "Low priority", "Medium priority", "High priority"][min(3, level)])
+        }
+    }
+}

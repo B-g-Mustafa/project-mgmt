@@ -1,17 +1,20 @@
 # Pace for iPhone
 
-A minimal native app to **track progress on the go**: see where every project stands, tick tasks off, add a quick task. Projects are created and edited in the web or Mac app and arrive by sync. It works offline and uploads when the connection returns.
+A minimal native app to **track progress on the go**: see where every project stands, tick tasks off, and create and edit projects and tasks, the same things as the web and Mac apps. Everything syncs between your devices. It works offline and uploads when the connection returns.
 
 | Screen | |
 |---|---|
 | Sign in | Continue with Google, or log in / create an account with email and password. Dark branded screen with the logo |
-| Projects | Top-level projects with a progress ring and `done/total` |
-| Project | Subprojects, then the task tree. Tap a circle to tick; ticking a group ticks everything in it, with an **Undo** bar |
+| Projects | Subprojects nested under their project (tap the arrow), each in its own colour (a subproject without one is a shade of its parent's), with `!` / `!!` / `!!!` priority marks, a progress ring and `done/total`. **+** creates a project; swipe or long-press a project to **Edit**, add a **subproject** or **Delete** (with Undo) |
+| Project form | Name, short and long description, priority, colour (five choices or *Match parent*), due date, status (active, paused, archived) and where it lives (move it under another project or to the top) |
+| Project | Subprojects, then the task tree. Tap a circle to tick; ticking a group ticks everything in it, with an **Undo** bar. The **…** menu edits, adds a subproject to, or deletes the project |
+| Task | Tap a task's words to edit title, descriptions, priority, due date and tags, or delete it (and its subtasks) with Undo. Swipe for **Subtask** / **Delete** |
+| Theme | The button at the top left (and Account & sync) switches Automatic / Light / Dark; remembered |
 | Dashboard | Ring, remaining, overdue, due this week, progress by section |
 | Quick add | `+` adds a task to the project, or swipe a task for **Subtask** |
 | Account & sync | Status (Synced / Syncing / Offline · n waiting …), Sync now, Sign out |
 
-Not in this version: creating projects, drag to reorder, JSON import/export, editing long descriptions, widgets.
+Not in this version: drag to reorder, JSON import/export and backups, the command palette and filters, widgets. (Reorder, import and backup are done in the web or Mac app and arrive by sync.)
 
 ## What is verified, and what is not
 
@@ -19,12 +22,12 @@ Written on a machine with only the Swift command line tools (no full Xcode, no i
 
 | Part | Verified how |
 |---|---|
-| **Engine**: progress counts, tick and cascade, add, remove, dashboard metrics | 97 tests (`npm run ios:test`), including the shared `schema/fixtures/engine-cases.json` and `nested-projects.json` that the TypeScript tests also use |
+| **Engine**: progress counts, tick and cascade, add, remove, dashboard metrics | 117 tests (`npm run ios:test`), including the shared `schema/fixtures/engine-cases.json` and `nested-projects.json` that the TypeScript tests also use |
 | **Order keys and timestamps** | 720 key results and 17 timestamp cases generated from the real TypeScript libraries (`schema/fixtures/order-keys.json`, `timestamps.json`); Swift must match every one |
 | **Local database** (SQLite) | The same contract tests as the TypeScript stores, on a real file; migrations, crash-safe batches |
 | **Sync engine** (push, pull, newest-wins, quarantine of refused rows, offline, 30-day resync) | Tested with two simulated devices against an in-memory server |
 | **Sign-in and REST calls** | Tested against a stubbed HTTP layer: request shapes, error mapping, token refresh. **Not run against the real Supabase server** |
-| **App model** (edits, undo, retry, account switching, sign-out wipe) | Tested end to end with the real engine and SQLite |
+| **App model** (project and task create / edit / move / delete with validation messages, undo, theme, retry, account switching, sign-out wipe) | Tested end to end with the real engine and SQLite. Colour shades match the web app's output exactly (`schema/fixtures/colour-variants.json`) |
 | **SwiftUI screens** (`PaceScreens`) | **Type-checked against the macOS SDK only, with `@State` stubbed** (its macro plugin needs full Xcode). Never run or looked at on a screen. The `#if os(iOS)` parts were not compiled at all |
 | **The Xcode project** (`project.yml`), signing, running on a phone | **Not done** |
 
